@@ -33,6 +33,10 @@ class Settings(BaseModel):
     log_level: str
     db_path: Path
 
+    default_max_tokens: int
+    default_max_latency_ms: int
+    default_max_cost: float
+
     llm_mock: bool
     llm_timeout_s: float
 
@@ -61,6 +65,9 @@ def load_settings() -> Settings:
         app_port=int(os.getenv("APP_PORT", "8000")),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         db_path=_resolve_db_path(os.getenv("DB_PATH", "data/neuroroute.db")),
+        default_max_tokens=int(os.getenv("DEFAULT_MAX_TOKENS", "1024")),
+        default_max_latency_ms=int(os.getenv("DEFAULT_MAX_LATENCY_MS", "10000")),
+        default_max_cost=float(os.getenv("DEFAULT_MAX_COST", "0.10")),
         llm_mock=_parse_bool(os.getenv("LLM_MOCK", "true")),
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "30")),
         llm_small_base_url=os.getenv("LLM_SMALL_BASE_URL", ""),
