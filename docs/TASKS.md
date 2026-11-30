@@ -3,7 +3,7 @@
 | ID | Task | Owner | Status |
 |----|------|-------|--------|
 | Task 1 | Scaffold repository structure, backend health endpoint, frontend placeholder, and shared docs | Solo Dev / Antigravity | done |
-| Task 2 | Define Pydantic data contracts in `schemas.py` and SQLite telemetry schema | TBD | todo |
+| Task 2 | Define Pydantic data contracts in `schemas.py` and SQLite telemetry schema | Solo Dev / Antigravity | done |
 | Task 3 | Implement provider-agnostic `llm` client wrapper and minimal end-to-end fixed path | TBD | todo |
 | Task 4 | Implement `retrieval` index and `tools` safe calculator | TBD | todo |
 | Task 5 | Implement `estimator`, rule-based `router`, `executor`, and `telemetry` logging | TBD | todo |

@@ -34,4 +34,139 @@ NeuroRoute is organized as a seven-module sequential pipeline backed by three su
 
 ## Data Schemas
 
-**Status:** TBD (schemas will be defined in `backend/app/schemas.py` in Task 2).
+All data contracts are implemented as Pydantic v2 models in [`backend/app/schemas.py`](../backend/app/schemas.py).
+
+### `Query`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `query_id` | `str` | `uuid4` string default | Unique identifier assigned to the incoming query. |
+| `text` | `str` | Non-empty, non-blank | User query text. |
+| `image_ref` | `Optional[str]` | `None` | Optional image reference path or URI. |
+| `created_at` | `datetime` | UTC `datetime.now(timezone.utc)` | Creation timestamp. |
+
+### `Features`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `length_chars` | `int` | `>= 0` | Character count of the query text. |
+| `length_words` | `int` | `>= 0` | Word count of the query text. |
+| `has_numbers` | `bool` | Required | Whether numeric values appear in the query. |
+| `has_math_operators` | `bool` | Required | Whether arithmetic operators appear in the query. |
+| `risk_score` | `float` | `0.0 .. 1.0` | Estimated domain/safety risk score. |
+| `difficulty_score` | `float` | `0.0 .. 1.0` | Estimated reasoning difficulty score. |
+| `needs_retrieval` | `bool` | Required | Whether document retrieval is needed. |
+| `needs_tool` | `bool` | Required | Whether a deterministic tool (e.g., calculator) is needed. |
+| `needs_vision` | `bool` | Required | Whether visual input handling is needed. |
+| `predicted_tier` | `Literal["easy", "moderate", "high_risk"]` | Required | Complexity tier assigned by the estimator. |
+
+### `Budget`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `max_tokens` | `int` | `> 0` | Maximum total tokens allowed for the query. |
+| `max_latency_ms` | `int` | `> 0` | Maximum latency budget in milliseconds. |
+| `max_cost` | `float` | `>= 0.0` | Maximum notional cost allowed for the query. |
+
+### `Step`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `step_id` | `str` | Non-empty | Unique step identifier within a plan. |
+| `type` | `Literal["retrieve", "generate", "tool", "verify"]` | Required | Operation type performed by this step. |
+| `component` | `str` | Non-empty | Component name (e.g., `"small_llm"`, `"calculator"`). |
+| `depends_on` | `list[str]` | `[]` | Upstream `step_id` dependencies in the plan DAG. |
+| `params` | `dict[str, Any]` | `{}` | Step-specific configuration parameters. |
+
+### `Plan`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `plan_id` | `str` | `uuid4` string default | Unique identifier for this plan version. |
+| `query_id` | `str` | Non-empty | Associated query ID. |
+| `steps` | `list[Step]` | `[]` | Ordered/DAG steps to execute. |
+| `budget` | `Budget` | Required | Compute budget governing this plan. |
+| `version` | `int` | `>= 1`, default `1` | Plan version; increments on escalation. |
+| `router_name` | `str` | Non-empty | Router or baseline identifier (e.g., `"rules"`, `"learned"`, `"fixed_small"`). |
+
+### `StepResult`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `step_id` | `str` | Non-empty | Executed `Step.step_id`. |
+| `plan_id` | `str` | Non-empty | Parent `Plan.plan_id`. |
+| `output` | `str` | Required | Raw output produced by the step. |
+| `latency_ms` | `float` | `>= 0.0` | Measured execution latency in milliseconds. |
+| `input_tokens` | `int` | `>= 0` | Prompt/input tokens consumed. |
+| `output_tokens` | `int` | `>= 0` | Completion/output tokens produced. |
+| `cost` | `float` | `>= 0.0` | Notional cost incurred by this step. |
+| `error` | `Optional[str]` | `None` | Error message if the step failed. |
+
+### `ConfidenceReport`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `score` | `float` | `0.0 .. 1.0` | Aggregated confidence score. |
+| `signals` | `dict[str, float]` | `{}` | Individual confidence signal values. |
+| `decision` | `Literal["return", "escalate", "stop_low_confidence"]` | Required | Next action chosen by the confidence checker. |
+| `reason` | `str` | Required | Human-readable explanation for the decision. |
+
+### `Trace`
+
+| Field | Type | Constraints / Default | Description |
+|-------|------|-----------------------|-------------|
+| `pipeline_name` | `str` | Non-empty | Pipeline identifier (e.g., `"neuroroute_rules"`, `"always_small"`). |
+| `query` | `Query` | Required | Original query object. |
+| `features` | `Optional[Features]` | `None` | Estimator output (optional for fixed baselines). |
+| `plans` | `list[Plan]` | `[]` | Initial and escalated plans executed for the query. |
+| `step_results` | `list[StepResult]` | `[]` | Results recorded across all executed steps. |
+| `confidence_reports` | `list[ConfidenceReport]` | `[]` | Confidence checks performed after execution rounds. |
+| `final_answer` | `str` | `""` | Final response returned to the caller. |
+| `final_confidence` | `Optional[float]` | `None` (`0.0 .. 1.0`) | Final confidence score if computed. |
+| `total_cost` | `float` | `0.0` (`>= 0.0`) | Sum of step costs (updated via `recompute_totals()`). |
+| `total_latency_ms` | `float` | `0.0` (`>= 0.0`) | Sum of step latencies (updated via `recompute_totals()`). |
+| `correct` | `Optional[bool]` | `None` | Ground-truth correctness label populated by evaluation scripts. |
+| `created_at` | `datetime` | UTC `datetime.now(timezone.utc)` | Trace creation timestamp. |
+
+## SQLite Telemetry Storage
+
+Telemetry persistence lives in [`backend/app/telemetry/db.py`](../backend/app/telemetry/db.py) and [`backend/app/telemetry/store.py`](../backend/app/telemetry/store.py), backed by the file path configured via `DB_PATH` (default `data/neuroroute.db`).
+
+### `traces` Table
+
+```sql
+CREATE TABLE IF NOT EXISTS traces (
+    query_id TEXT NOT NULL,
+    pipeline_name TEXT NOT NULL,
+    predicted_tier TEXT,
+    final_confidence REAL,
+    total_cost REAL NOT NULL,
+    total_latency_ms REAL NOT NULL,
+    correct INTEGER,
+    created_at TEXT NOT NULL,
+    trace_json TEXT NOT NULL,
+    PRIMARY KEY (query_id, pipeline_name)
+);
+```
+
+### `step_results` Table
+
+```sql
+CREATE TABLE IF NOT EXISTS step_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    query_id TEXT NOT NULL,
+    pipeline_name TEXT NOT NULL,
+    step_id TEXT NOT NULL,
+    plan_id TEXT NOT NULL,
+    component TEXT NOT NULL,
+    type TEXT NOT NULL,
+    latency_ms REAL NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost REAL NOT NULL,
+    error TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_step_results_query_pipeline
+ON step_results (query_id, pipeline_name);
+```
