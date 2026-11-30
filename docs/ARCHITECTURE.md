@@ -214,3 +214,18 @@ App startup runs `init_db(settings.db_path)` via FastAPI `lifespan`, with CORS e
 | `POST` | `/query` | Body: `{text, pipeline="always_small", image_ref=null}` | `QueryResponse` (`query_id`, `pipeline_name`, `answer`, `total_cost`, `total_latency_ms`, `input_tokens`, `output_tokens`, `error`, `steps`) | Returns HTTP `200` even if the LLM step errors (`error` set); returns HTTP `422` for blank `text` or unknown `pipeline`. |
 | `GET` | `/traces` | Query: `pipeline_name`, `limit=100` | `list[TraceSummary]` | Lists newest traces first, optionally filtered by `pipeline_name`. |
 | `GET` | `/traces/{query_id}` | Query: `pipeline_name` | Full `Trace` JSON | Returns `404` when no matching trace exists. |
+
+## Retrieval Module (`backend/app/retrieval`)
+
+The `retrieval` package provides dense semantic search over the local SQuAD v1.1 dev paragraph corpus using NumPy dot-product search on L2-normalized vectors:
+
+- [`embedder.py`](../backend/app/retrieval/embedder.py): Defines the `Embedder` protocol, lazy-loading `SentenceTransformerEmbedder` (`sentence-transformers/all-MiniLM-L6-v2` by default, imported inside `__init__`), and deterministic `HashingEmbedder` for offline tests.
+- [`index.py`](../backend/app/retrieval/index.py): Implements `DenseIndex` (`build`, `save`, `load`, `search`) backed by `embeddings.npy` (`float32`, L2-normalized) and `meta.json`.
+- [`service.py`](../backend/app/retrieval/service.py): Exposes `retrieve(query_text, top_k=3, cfg=None)` with process-level caching (`_CACHE`), `time.perf_counter()` latency timing around embedding + search, and dependency injection hooks for offline tests.
+
+### Data Flow & File Locations
+
+1. `backend/scripts/download_squad.py` downloads SQuAD v1.1 dev JSON to `data/raw/squad_dev_v1.1.json` (git-ignored).
+2. `backend/scripts/build_corpus_index.py` deduplicates paragraphs into `data/corpus.jsonl` (`CORPUS_PATH`) and builds `data/index/embeddings.npy` + `data/index/meta.json` (`INDEX_DIR`).
+3. `retrieve()` returns `RetrievalResult` (`passages: list[RetrievedPassage]`, `latency_ms`, `embedding_model`), raising a clear `FileNotFoundError` if index files are missing.
+4. `backend/scripts/eval_retrieval.py` evaluates recall@1/3/5 and mean latency on 300 sampled SQuAD questions and saves `eval/results/retrieval_recall.json`.

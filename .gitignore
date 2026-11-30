@@ -20,8 +20,10 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
-data/*
-!data/.gitkeep
+data/raw/
+data/*.db
+data/*.sqlite
+data/*.sqlite3
 *.faiss
 *.index
 chroma_db/

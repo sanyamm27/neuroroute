@@ -1,0 +1,6 @@
+{
+  "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+  "count": 2067,
+  "dimension": 384,
+  "built_at": "2026-11-30T19:39:26.409643+00:00"
+}

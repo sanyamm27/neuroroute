@@ -17,3 +17,6 @@
 | 2026-12-01 | Record LLM errors in `StepResult.error` instead of raising in `run_plan` | Ensures failed runs still produce a complete, persisted `Trace` for reliability telemetry and future escalation. |
 | 2026-12-01 | Return HTTP `200` with `error` populated on LLM failure in `POST /query` | Distinguishes request validation errors (`422` for blank text or unknown pipeline) from upstream execution outcomes that still produce a saved trace. |
 | 2026-12-01 | Centralize component-to-role mapping (`COMPONENT_ROLE_MAP`) in `backend/app/executor/runner.py` | Avoids duplicating component-to-LLM-role translation across modules until more component types are added. |
+| 2026-12-01 | Use a NumPy brute-force dense index instead of FAISS or ChromaDB | The SQuAD dev corpus is ~2,000 unique paragraphs; exact dot-product search in NumPy is sub-millisecond and avoids native-library/C++ wheel risk on Windows/Python 3.14.3. |
+| 2026-12-01 | Use SQuAD v1.1 dev unique paragraphs as the retrieval document collection | Publicly documented, deterministic dataset with gold paragraph links for computing objective recall@k metrics. |
+| 2026-12-01 | Use `sentence-transformers/all-MiniLM-L6-v2` as the default embedding model | Compact, fast 384-dim sentence embedding model suitable for local CPU retrieval; configurable via `EMBEDDING_MODEL`. |

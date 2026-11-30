@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "sample_size": 300,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "date": "2026-11-30T19:40:19.228710+00:00",
+  "recall_at_1": 0.6367,
+  "recall_at_3": 0.79,
+  "recall_at_5": 0.8567,
+  "mean_latency_ms": 17.39
+}

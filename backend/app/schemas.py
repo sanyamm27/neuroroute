@@ -120,3 +120,21 @@ class Trace(BaseModel):
         """Recompute total_cost and total_latency_ms from recorded step_results."""
         self.total_cost = sum(result.cost for result in self.step_results)
         self.total_latency_ms = sum(result.latency_ms for result in self.step_results)
+
+
+class RetrievedPassage(BaseModel):
+    """Single passage returned by dense vector retrieval."""
+
+    passage_id: str
+    title: str
+    text: str
+    score: float
+
+
+class RetrievalResult(BaseModel):
+    """Ranked retrieval passages, timing, and embedding model metadata."""
+
+    passages: list[RetrievedPassage] = Field(default_factory=list)
+    latency_ms: float = Field(..., ge=0.0)
+    embedding_model: str
+

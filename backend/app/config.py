@@ -11,8 +11,8 @@ _ROOT_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(_ROOT_DIR / ".env")
 
 
-def _resolve_db_path(raw_path: str) -> Path:
-    """Resolve a configured database path relative to the repository root."""
+def _resolve_repo_path(raw_path: str) -> Path:
+    """Resolve a configured path relative to the repository root."""
     candidate = Path(raw_path)
     if candidate.is_absolute():
         return candidate
@@ -32,6 +32,11 @@ class Settings(BaseModel):
     app_port: int
     log_level: str
     db_path: Path
+
+    embedding_model: str
+    corpus_path: Path
+    index_dir: Path
+    retrieval_top_k: int
 
     default_max_tokens: int
     default_max_latency_ms: int
@@ -64,7 +69,13 @@ def load_settings() -> Settings:
         app_host=os.getenv("APP_HOST", "0.0.0.0"),
         app_port=int(os.getenv("APP_PORT", "8000")),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
-        db_path=_resolve_db_path(os.getenv("DB_PATH", "data/neuroroute.db")),
+        db_path=_resolve_repo_path(os.getenv("DB_PATH", "data/neuroroute.db")),
+        embedding_model=os.getenv(
+            "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
+        ),
+        corpus_path=_resolve_repo_path(os.getenv("CORPUS_PATH", "data/corpus.jsonl")),
+        index_dir=_resolve_repo_path(os.getenv("INDEX_DIR", "data/index")),
+        retrieval_top_k=int(os.getenv("RETRIEVAL_TOP_K", "3")),
         default_max_tokens=int(os.getenv("DEFAULT_MAX_TOKENS", "1024")),
         default_max_latency_ms=int(os.getenv("DEFAULT_MAX_LATENCY_MS", "10000")),
         default_max_cost=float(os.getenv("DEFAULT_MAX_COST", "0.10")),
