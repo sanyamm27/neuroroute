@@ -1,6 +1,6 @@
 """Gateway service orchestrating query intake, execution, and trace persistence."""
 
-from typing import Optional
+from typing import Any, Callable, Optional
 
 from app.config import Settings, settings
 from app.executor.runner import run_plan
@@ -23,12 +23,13 @@ def handle_query(
     pipeline_name: str = "always_small",
     image_ref: Optional[str] = None,
     cfg: Optional[Settings] = None,
+    retriever: Optional[Callable[..., Any]] = None,
 ) -> Trace:
     """Process an incoming query through the requested pipeline and persist its Trace."""
     active = cfg if cfg is not None else settings
     query = Query(text=text, image_ref=image_ref)
     plan = build_fixed_plan(pipeline_name, query, cfg=active)
-    step_results = run_plan(plan, query, cfg=active)
+    step_results = run_plan(plan, query, cfg=active, retriever=retriever)
     final_answer = _extract_final_answer(plan, step_results)
 
     trace = Trace(

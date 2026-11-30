@@ -2,11 +2,12 @@
 
 from contextlib import asynccontextmanager
 from datetime import datetime
+import json
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query as QueryParam
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
 from app.gateway.service import handle_query
@@ -64,6 +65,14 @@ class StepSummary(BaseModel):
     error: Optional[str] = None
 
 
+class RetrievedItem(BaseModel):
+    """Compact retrieved passage metadata returned by POST /query."""
+
+    passage_id: str
+    title: str
+    score: float
+
+
 class QueryResponse(BaseModel):
     """HTTP response payload for POST /query."""
 
@@ -76,6 +85,7 @@ class QueryResponse(BaseModel):
     output_tokens: int
     error: Optional[str] = None
     steps: list[StepSummary]
+    retrieved: list[RetrievedItem] = Field(default_factory=list)
 
 
 class TraceSummary(BaseModel):
@@ -118,10 +128,30 @@ def run_query(payload: QueryRequest) -> QueryResponse:
         for plan in trace.plans
         for step in plan.steps
     }
+    type_by_step = {
+        (plan.plan_id, step.step_id): step.type
+        for plan in trace.plans
+        for step in plan.steps
+    }
     first_error = next(
         (result.error for result in trace.step_results if result.error is not None),
         None,
     )
+    retrieved_items: list[RetrievedItem] = []
+    for result in trace.step_results:
+        if (
+            type_by_step.get((result.plan_id, result.step_id)) == "retrieve"
+            and result.error is None
+            and result.output
+        ):
+            for item in json.loads(result.output):
+                retrieved_items.append(
+                    RetrievedItem(
+                        passage_id=item["passage_id"],
+                        title=item["title"],
+                        score=float(item["score"]),
+                    )
+                )
 
     return QueryResponse(
         query_id=trace.query.query_id,
@@ -144,6 +174,7 @@ def run_query(payload: QueryRequest) -> QueryResponse:
             )
             for result in trace.step_results
         ],
+        retrieved=retrieved_items,
     )
 
 

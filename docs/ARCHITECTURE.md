@@ -185,23 +185,29 @@ The `llm` package provides a provider-agnostic synchronous text-generation inter
 
 ### Fixed Router (`backend/app/router/fixed.py`)
 
-- `FIXED_PIPELINES` is the central registry of static baseline pipelines (`always_small` -> `small_llm`, `always_large` -> `large_llm`), allowing additional baselines (such as `fixed_rag`) to be registered in one place.
-- `build_fixed_plan(pipeline_name, query, cfg=None)` constructs a single-step `Plan` with `router_name=pipeline_name` and a `Budget` populated from `DEFAULT_MAX_TOKENS`, `DEFAULT_MAX_LATENCY_MS`, and `DEFAULT_MAX_COST` in `config.py`. Unknown pipeline names raise `ValueError`.
+- `FIXED_PIPELINES` is the central registry of static baseline pipelines:
+  - `always_small`: `generate` (`small_llm`)
+  - `always_large`: `generate` (`large_llm`)
+  - `fixed_rag`: `step-1` (`retrieve` via `retriever`, `params={"top_k": settings.retrieval_top_k}`) -> `step-2` (`generate` via `medium_llm`, `depends_on=["step-1"]`)
+- `build_fixed_plan(pipeline_name, query, cfg=None)` constructs a `Plan` with `router_name=pipeline_name` and a `Budget` populated from `DEFAULT_MAX_TOKENS`, `DEFAULT_MAX_LATENCY_MS`, and `DEFAULT_MAX_COST` in `config.py`. Unknown pipeline names raise `ValueError`.
 
-### Plan Executor (`backend/app/executor/runner.py`)
+### Plan Executor (`backend/app/executor/runner.py`) & Prompts (`backend/app/executor/prompts.py`)
 
-- `run_plan(plan, query, cfg=None)` executes `Plan.steps` in topological order of `depends_on`.
+- `run_plan(plan, query, cfg=None, retriever=None)` executes `Plan.steps` in topological order of `depends_on`. Cyclic or unresolved dependencies do not hang or raise; remaining steps receive error `StepResult`s and execution completes cleanly.
 - `COMPONENT_ROLE_MAP` maps component identifiers (`small_llm`, `medium_llm`, `large_llm`, `verifier_llm`) to LLM roles (`small`, `medium`, `large`, `verifier`) in one place.
-- Currently supports only `generate` steps (sending `query.text` with `DEFAULT_SYSTEM_PROMPT = "Answer accurately and concisely."`, `max_tokens`, and `temperature` from `step.params`). Unimplemented step types (`retrieve`, `tool`, `verify`) return a `StepResult` with `error="step type not implemented yet"` instead of crashing.
-- LLM failures are recorded in `StepResult.error` and never raised.
+- **Dependency failure handling:** A `step_id -> StepResult` map is maintained during execution. Any step whose dependency failed (`error is not None`) is skipped and receives `StepResult(error="dependency <step_id> failed", latency_ms=0.0, input_tokens=0, output_tokens=0, cost=0.0)`.
+- **Step types:**
+  - `retrieve`: Calls `retrieve(query.text, top_k=..., cfg=...)` (injectable for offline tests), serializes `[ {passage_id, title, text, score} ]` as JSON into `StepResult.output`, records `RetrievalResult.latency_ms`, and records `cost=0.0` (local embeddings). Retrieval errors are captured in `StepResult.error`.
+  - `generate`: If it depends on a successful `retrieve` step, formats `[1] <title>: <text>` blocks into `RAG_PROMPT` and uses `RAG_SYSTEM` from `prompts.py`. Otherwise uses `query.text` and `DEFAULT_SYSTEM_PROMPT`. LLM failures are recorded in `StepResult.error` and never raised.
+  - `tool` / `verify`: Not implemented yet; return `StepResult` with `error="step type not implemented yet"`.
 
 ### Query Gateway (`backend/app/gateway/service.py`)
 
-- `handle_query(text, pipeline_name="always_small", image_ref=None, cfg=None)` executes the fixed-baseline lifecycle:
+- `handle_query(text, pipeline_name="always_small", image_ref=None, cfg=None, retriever=None)` executes the fixed-baseline lifecycle:
   1. Creates a `Query` object.
   2. Builds a `Plan` via `build_fixed_plan`.
   3. Runs the plan via `run_plan`.
-  4. Sets `final_answer` from the last successful `generate` step (or `""` on failure).
+  4. Sets `final_answer` from the last successful `generate` step (or `""` if it failed or was skipped).
   5. Assembles `Trace`, calls `recompute_totals()`, persists via `save_trace`, and returns the `Trace`.
 
 ## HTTP API Endpoints (`backend/app/main.py`)
@@ -211,7 +217,7 @@ App startup runs `init_db(settings.db_path)` via FastAPI `lifespan`, with CORS e
 | Method | Path | Query / Body | Response | Notes |
 |--------|------|--------------|----------|-------|
 | `GET` | `/health` | — | `{"status": "ok"}` | Service liveness check. |
-| `POST` | `/query` | Body: `{text, pipeline="always_small", image_ref=null}` | `QueryResponse` (`query_id`, `pipeline_name`, `answer`, `total_cost`, `total_latency_ms`, `input_tokens`, `output_tokens`, `error`, `steps`) | Returns HTTP `200` even if the LLM step errors (`error` set); returns HTTP `422` for blank `text` or unknown `pipeline`. |
+| `POST` | `/query` | Body: `{text, pipeline="always_small", image_ref=null}` | `QueryResponse` (`query_id`, `pipeline_name`, `answer`, `total_cost`, `total_latency_ms`, `input_tokens`, `output_tokens`, `error`, `steps`, `retrieved`) | `retrieved` lists `{passage_id, title, score}` from successful `retrieve` steps (or `[]`). Returns HTTP `200` even if a step errors; HTTP `422` for blank `text` or unknown `pipeline`. |
 | `GET` | `/traces` | Query: `pipeline_name`, `limit=100` | `list[TraceSummary]` | Lists newest traces first, optionally filtered by `pipeline_name`. |
 | `GET` | `/traces/{query_id}` | Query: `pipeline_name` | Full `Trace` JSON | Returns `404` when no matching trace exists. |
 

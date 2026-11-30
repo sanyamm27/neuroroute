@@ -19,6 +19,8 @@ class MockLLMClient:
         self.canned_text = canned_text
         self.simulated_latency_ms = float(simulated_latency_ms)
         self.model = f"mock-{role}"
+        self.last_prompt: Optional[str] = None
+        self.last_system: Optional[str] = None
 
     def generate(
         self,
@@ -29,6 +31,8 @@ class MockLLMClient:
     ) -> LLMResponse:
         """Return a deterministic mock response with word-count token estimates."""
         _ = (max_tokens, temperature)
+        self.last_prompt = prompt
+        self.last_system = system
         prompt_text = f"{system}\n{prompt}" if system else prompt
         input_tokens = len(prompt_text.split())
         output_tokens = len(self.canned_text.split())
