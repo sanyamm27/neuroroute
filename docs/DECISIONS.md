@@ -10,3 +10,6 @@
 | 2026-12-01 | Include nullable `correct` field on `Trace` | Keeps online inference decoupled from ground-truth grading while allowing evaluation scripts to record correctness back onto stored traces. |
 | 2026-12-01 | Use `(query_id, pipeline_name)` as the unique primary key in SQLite `traces` | Enables storing and replacing one trace per `(query_id, pipeline_name)` pair so the same benchmark query can be compared side by side across pipelines without duplicates. |
 | 2026-12-01 | Standardize local development runtime on Python 3.14.3 | Confirmed installed runtime (`Python 3.14.3`) satisfies the Python 3.11+ requirement and runs FastAPI, Pydantic v2, sqlite3, and pytest cleanly. |
+| 2026-12-01 | Use a single OpenAI-compatible HTTP client (`httpx`) behind `LLMClient` | Keeps all model providers swappable via `.env` (`base_url`, `api_key`, `model`) without adding provider-specific SDKs. |
+| 2026-12-01 | Key notional per-token pricing by role (`small`, `medium`, `large`, `verifier`) in `pricing.json` | Allows model swaps without changing cost accounting logic; starts with explicit placeholder zeros until benchmark models are selected. |
+| 2026-12-01 | Return transport/HTTP failures in `LLMResponse.error` instead of raising | Enables the executor and escalation controller to record failed steps in telemetry and handle fallbacks cleanly. |

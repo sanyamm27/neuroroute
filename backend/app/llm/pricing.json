@@ -1,0 +1,19 @@
+{
+  "_note": "PLACEHOLDER. Replace with published per-token prices of comparable models before benchmarking. This is a notional price table; see docs/DECISIONS.md.",
+  "small": {
+    "input_per_1m_tokens": 0.0,
+    "output_per_1m_tokens": 0.0
+  },
+  "medium": {
+    "input_per_1m_tokens": 0.0,
+    "output_per_1m_tokens": 0.0
+  },
+  "large": {
+    "input_per_1m_tokens": 0.0,
+    "output_per_1m_tokens": 0.0
+  },
+  "verifier": {
+    "input_per_1m_tokens": 0.0,
+    "output_per_1m_tokens": 0.0
+  }
+}

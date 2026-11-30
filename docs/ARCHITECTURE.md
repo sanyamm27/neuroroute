@@ -170,3 +170,13 @@ CREATE TABLE IF NOT EXISTS step_results (
 CREATE INDEX IF NOT EXISTS idx_step_results_query_pipeline
 ON step_results (query_id, pipeline_name);
 ```
+
+## LLM Client Module (`backend/app/llm`)
+
+The `llm` package provides a provider-agnostic synchronous text-generation interface with real HTTP latency timing, token usage tracking, and notional cost calculation:
+
+- [`base.py`](../backend/app/llm/base.py): Defines the `LLMResponse` Pydantic model (`text`, `role`, `model`, `input_tokens`, `output_tokens`, `usage_estimated`, `latency_ms`, `cost`, `error`) and the `LLMClient` protocol (`generate(...) -> LLMResponse`).
+- [`openai_compatible.py`](../backend/app/llm/openai_compatible.py): Implements `OpenAICompatibleClient` using `httpx` against `{base_url}/chat/completions`. Measures HTTP call duration via `time.perf_counter()`, parses `usage` or falls back to `ceil(len(text) / 4)` estimation (`usage_estimated=True`), retries once on HTTP `429`, `5xx`, or timeout, and returns normalized errors in `LLMResponse.error` (scrubbing API keys) without raising.
+- [`mock.py`](../backend/app/llm/mock.py): Implements `MockLLMClient` for deterministic offline execution with word-count token estimation (`usage_estimated=True`).
+- [`pricing.py`](../backend/app/llm/pricing.py) & [`pricing.json`](../backend/app/llm/pricing.json): Role-keyed (`small`, `medium`, `large`, `verifier`) notional USD per-1M-token price table and `compute_cost()` helper. Emits a one-time warning when placeholder zeros are active.
+- [`factory.py`](../backend/app/llm/factory.py): `get_client(role)` returns `MockLLMClient` when `LLM_MOCK=true` or an `OpenAICompatibleClient` from per-role environment variables (`LLM_<ROLE>_BASE_URL`, `LLM_<ROLE>_API_KEY`, `LLM_<ROLE>_MODEL`), raising a descriptive error naming any missing variables when unconfigured.

@@ -19,15 +19,63 @@ def _resolve_db_path(raw_path: str) -> Path:
     return _ROOT_DIR / candidate
 
 
+def _parse_bool(raw_value: str) -> bool:
+    """Parse common boolean strings from environment variables."""
+    return raw_value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 class Settings(BaseModel):
     """Runtime settings for the NeuroRoute backend."""
 
-    app_env: str = os.getenv("APP_ENV", "development")
-    app_host: str = os.getenv("APP_HOST", "0.0.0.0")
-    app_port: int = int(os.getenv("APP_PORT", "8000"))
-    log_level: str = os.getenv("LOG_LEVEL", "INFO")
-    db_path: Path = _resolve_db_path(os.getenv("DB_PATH", "data/neuroroute.db"))
-    database_url: str = os.getenv("DATABASE_URL", "sqlite:///./data/neuroroute.db")
+    app_env: str
+    app_host: str
+    app_port: int
+    log_level: str
+    db_path: Path
+
+    llm_mock: bool
+    llm_timeout_s: float
+
+    llm_small_base_url: str
+    llm_small_api_key: str
+    llm_small_model: str
+
+    llm_medium_base_url: str
+    llm_medium_api_key: str
+    llm_medium_model: str
+
+    llm_large_base_url: str
+    llm_large_api_key: str
+    llm_large_model: str
+
+    llm_verifier_base_url: str
+    llm_verifier_api_key: str
+    llm_verifier_model: str
 
 
-settings = Settings()
+def load_settings() -> Settings:
+    """Load current environment variables into a Settings instance."""
+    return Settings(
+        app_env=os.getenv("APP_ENV", "development"),
+        app_host=os.getenv("APP_HOST", "0.0.0.0"),
+        app_port=int(os.getenv("APP_PORT", "8000")),
+        log_level=os.getenv("LOG_LEVEL", "INFO"),
+        db_path=_resolve_db_path(os.getenv("DB_PATH", "data/neuroroute.db")),
+        llm_mock=_parse_bool(os.getenv("LLM_MOCK", "true")),
+        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "30")),
+        llm_small_base_url=os.getenv("LLM_SMALL_BASE_URL", ""),
+        llm_small_api_key=os.getenv("LLM_SMALL_API_KEY", ""),
+        llm_small_model=os.getenv("LLM_SMALL_MODEL", ""),
+        llm_medium_base_url=os.getenv("LLM_MEDIUM_BASE_URL", ""),
+        llm_medium_api_key=os.getenv("LLM_MEDIUM_API_KEY", ""),
+        llm_medium_model=os.getenv("LLM_MEDIUM_MODEL", ""),
+        llm_large_base_url=os.getenv("LLM_LARGE_BASE_URL", ""),
+        llm_large_api_key=os.getenv("LLM_LARGE_API_KEY", ""),
+        llm_large_model=os.getenv("LLM_LARGE_MODEL", ""),
+        llm_verifier_base_url=os.getenv("LLM_VERIFIER_BASE_URL", ""),
+        llm_verifier_api_key=os.getenv("LLM_VERIFIER_API_KEY", ""),
+        llm_verifier_model=os.getenv("LLM_VERIFIER_MODEL", ""),
+    )
+
+
+settings = load_settings()
