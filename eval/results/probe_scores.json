@@ -1,0 +1,189 @@
+{
+  "seed": 42,
+  "date": "2026-12-01T08:01:28.103584+00:00",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "squad_group": {
+    "count": 300,
+    "p5": 0.3674,
+    "p10": 0.4168,
+    "p25": 0.5041,
+    "p50": 0.6051,
+    "p75": 0.682,
+    "p90": 0.7216,
+    "p95": 0.7594
+  },
+  "generic_group": {
+    "count": 40,
+    "p5": 0.2118,
+    "p10": 0.2137,
+    "p25": 0.2342,
+    "p50": 0.2668,
+    "p75": 0.3406,
+    "p90": 0.387,
+    "p95": 0.4014
+  },
+  "threshold_case": "gap_midpoint_p10_squad_p90_generic",
+  "recommended_probe_score_threshold": 0.4019,
+  "generic_questions": [
+    {
+      "question": "Tell me a joke about programmers.",
+      "top1_score": 0.3059
+    },
+    {
+      "question": "Tell me a short clean joke.",
+      "top1_score": 0.2137
+    },
+    {
+      "question": "How do I boil a soft-boiled egg?",
+      "top1_score": 0.3465
+    },
+    {
+      "question": "How do I remove a coffee stain from a cotton shirt?",
+      "top1_score": 0.203
+    },
+    {
+      "question": "What are three easy vegetarian dinner ideas?",
+      "top1_score": 0.453
+    },
+    {
+      "question": "Give me five tips for sleeping better at night.",
+      "top1_score": 0.4009
+    },
+    {
+      "question": "How do I write a polite follow-up email after an interview?",
+      "top1_score": 0.2119
+    },
+    {
+      "question": "Why is the sky blue during the day?",
+      "top1_score": 0.3386
+    },
+    {
+      "question": "Explain how a refrigerator keeps food cold.",
+      "top1_score": 0.28
+    },
+    {
+      "question": "What is the difference between baking soda and baking powder?",
+      "top1_score": 0.2255
+    },
+    {
+      "question": "How do I tie a basic necktie?",
+      "top1_score": 0.253
+    },
+    {
+      "question": "Suggest a relaxing weekend hobby I can try at home.",
+      "top1_score": 0.2536
+    },
+    {
+      "question": "What should I pack for a three-day hiking trip?",
+      "top1_score": 0.2194
+    },
+    {
+      "question": "How do I clean a cast iron skillet without ruining the seasoning?",
+      "top1_score": 0.2137
+    },
+    {
+      "question": "Give me three motivational quotes to start the week.",
+      "top1_score": 0.2945
+    },
+    {
+      "question": "How can I make my morning coffee taste less bitter?",
+      "top1_score": 0.2186
+    },
+    {
+      "question": "What is a fun icebreaker question for a small team meeting?",
+      "top1_score": 0.386
+    },
+    {
+      "question": "Explain the difference between weather and climate in simple words.",
+      "top1_score": 0.3955
+    },
+    {
+      "question": "How do I fold a fitted bedsheet neatly?",
+      "top1_score": 0.2407
+    },
+    {
+      "question": "What are good indoor plants for a room with low sunlight?",
+      "top1_score": 0.4118
+    },
+    {
+      "question": "How do I restart a frozen Windows laptop safely?",
+      "top1_score": 0.2388
+    },
+    {
+      "question": "Give me a quick five-minute stretching routine for desk workers.",
+      "top1_score": 0.309
+    },
+    {
+      "question": "Why do onions make your eyes water when chopping them?",
+      "top1_score": 0.3385
+    },
+    {
+      "question": "What is a thoughtful birthday gift for someone who loves reading?",
+      "top1_score": 0.3689
+    },
+    {
+      "question": "How do I create a strong memorable password?",
+      "top1_score": 0.2284
+    },
+    {
+      "question": "Explain what a leap year is in two sentences.",
+      "top1_score": 0.2973
+    },
+    {
+      "question": "How can I keep fresh basil alive longer in the kitchen?",
+      "top1_score": 0.2439
+    },
+    {
+      "question": "Tell me a riddle with its answer.",
+      "top1_score": 0.25
+    },
+    {
+      "question": "What are three simple ways to reduce plastic waste at home?",
+      "top1_score": 0.3373
+    },
+    {
+      "question": "How do I organize a messy desk in ten minutes?",
+      "top1_score": 0.2536
+    },
+    {
+      "question": "Why does bread rise when baked in an oven?",
+      "top1_score": 0.2362
+    },
+    {
+      "question": "Suggest three classic mystery novels for a beginner.",
+      "top1_score": 0.3243
+    },
+    {
+      "question": "How do I check if an avocado is ripe?",
+      "top1_score": 0.2101
+    },
+    {
+      "question": "What is the difference between a fruit and a vegetable botanically?",
+      "top1_score": 0.3485
+    },
+    {
+      "question": "Give me a polite way to decline an invitation.",
+      "top1_score": 0.2136
+    },
+    {
+      "question": "How do I parallel park a car step by step?",
+      "top1_score": 0.2532
+    },
+    {
+      "question": "Why do cats purr when they are comfortable?",
+      "top1_score": 0.2437
+    },
+    {
+      "question": "What are the primary and secondary colors in painting?",
+      "top1_score": 0.3488
+    },
+    {
+      "question": "How can I stay focused while studying for two hours?",
+      "top1_score": 0.3006
+    },
+    {
+      "question": "Write a short haiku about autumn rain.",
+      "top1_score": 0.3618
+    }
+  ]
+}

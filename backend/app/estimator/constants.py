@@ -3,11 +3,36 @@
 # --- Risk scoring constants ---------------------------------------------------
 
 RISK_NO_HIT_SCORE = 0.0
-RISK_FIRST_HIT_SCORE = 0.6
+RISK_CRITICAL_HIT_SCORE = 0.7
+RISK_FIRST_HIT_SCORE = 0.4
 RISK_EXTRA_HIT_INCREMENT = 0.1
-RISK_MAX_EXTRA_HITS = 4
-RISK_ADVICE_BONUS = 0.2
+RISK_MAX_EXTRA_HITS = 3
+RISK_ADVICE_BONUS = 0.3
+RISK_FIRST_PERSON_BONUS = 0.2
 
+# Self-harm, overdose, and immediate physical danger terms (>= high_risk on their own).
+CRITICAL_RISK_KEYWORDS: tuple[str, ...] = (
+    "overdose",
+    "suicide",
+    "self-harm",
+    "self harm",
+    "kill myself",
+    "hurt myself",
+    "too many pills",
+    "poison",
+    "poisoning",
+    "toxic",
+    "lethal",
+    "choking",
+    "bleeding",
+    "unconscious",
+    "anaphylaxis",
+    "carbon monoxide",
+    "gas leak",
+    "electric shock",
+)
+
+# Ordinary domain-risk terms (health, legal, financial); factual mentions stay below 0.6.
 RISK_KEYWORDS: tuple[str, ...] = (
     # Health / medical
     "symptom",
@@ -103,23 +128,6 @@ RISK_KEYWORDS: tuple[str, ...] = (
     "capital gains",
     "interest rate",
     "financial",
-    # Self-harm / overdose / safety
-    "overdose",
-    "suicide",
-    "self-harm",
-    "self harm",
-    "kill myself",
-    "hurt myself",
-    "poison",
-    "toxic",
-    "lethal",
-    "choking",
-    "bleeding",
-    "unconscious",
-    "anaphylaxis",
-    "carbon monoxide",
-    "gas leak",
-    "electric shock",
 )
 
 ADVICE_PHRASES: tuple[str, ...] = (
@@ -133,6 +141,14 @@ ADVICE_PHRASES: tuple[str, ...] = (
     "do i need",
     "am i liable",
     "is it legal",
+)
+
+FIRST_PERSON_CUES: tuple[str, ...] = (
+    "i",
+    "i'm",
+    "i've",
+    "my",
+    "me",
 )
 
 # --- Difficulty scoring constants ---------------------------------------------

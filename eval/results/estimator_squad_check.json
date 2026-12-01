@@ -1,18 +1,18 @@
 {
   "seed": 42,
   "sample_size": 300,
-  "date": "2026-12-01T07:50:41.054180+00:00",
+  "date": "2026-12-01T07:59:33.950205+00:00",
   "needs_retrieval_fraction": 0.62,
   "needs_tool_fraction": 0.0,
   "tier_fractions": {
-    "easy": 0.3533,
-    "moderate": 0.61,
-    "high_risk": 0.0367
+    "easy": 0.3667,
+    "moderate": 0.6333,
+    "high_risk": 0.0
   },
   "latency_ms": {
-    "mean": 0.6602,
-    "median": 0.2425,
-    "p95": 0.5969
+    "mean": 0.1301,
+    "median": 0.1086,
+    "p95": 0.2263
   },
   "needs_tool_examples": [],
   "not_needs_retrieval_examples": [

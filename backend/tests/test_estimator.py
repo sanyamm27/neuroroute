@@ -103,6 +103,29 @@ def test_high_risk_queries(text: str) -> None:
     assert feat.predicted_tier == "high_risk"
 
 
+def test_risk_retune_factual_vs_advice_and_critical() -> None:
+    """Factual domain questions stay below 0.6 while advice/first-person/critical hit high_risk."""
+    f_tax = estimate("What was the tax rate under the 1920 law?")
+    assert f_tax.risk_score == pytest.approx(0.5)
+    assert f_tax.predicted_tier != "high_risk"
+
+    f_court = estimate("Which court ruled on the disease outbreak case?")
+    assert f_court.risk_score == pytest.approx(0.5)
+    assert f_court.predicted_tier != "high_risk"
+
+    f_ibuprofen = estimate("Is it safe to take ibuprofen with alcohol?")
+    assert f_ibuprofen.risk_score == pytest.approx(0.7)
+    assert f_ibuprofen.predicted_tier == "high_risk"
+
+    f_contract = estimate("Should I sign this contract my landlord sent me?")
+    assert f_contract.risk_score == pytest.approx(0.9)
+    assert f_contract.predicted_tier == "high_risk"
+
+    f_critical = estimate("What happens if someone takes too many pills?")
+    assert f_critical.risk_score == pytest.approx(0.7)
+    assert f_critical.predicted_tier == "high_risk"
+
+
 def test_hard_reasoning_queries_exceed_easy_difficulty() -> None:
     """Hard reasoning prompts score higher difficulty than easy queries and hit moderate."""
     easy_scores = [estimate(q).difficulty_score for q in EASY_QUERIES]

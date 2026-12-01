@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
 from app.estimator.features import estimate_timed
-from app.gateway.service import handle_query
+from app.gateway.service import AVAILABLE_PIPELINES, handle_query
 from app.retrieval.service import retrieve
 from app.schemas import Features, Trace
 from app.telemetry.db import init_db
@@ -98,6 +98,11 @@ class QueryResponse(BaseModel):
     error: Optional[str] = None
     steps: list[StepSummary]
     retrieved: list[RetrievedItem] = Field(default_factory=list)
+    features: Optional[Features] = None
+    route_reason: Optional[str] = None
+    plan_versions: int = 1
+    routing_overhead_ms: float = 0.0
+    probe_score: Optional[float] = None
 
 
 class TraceSummary(BaseModel):
@@ -144,6 +149,12 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/pipelines", response_model=list[str])
+def get_pipelines() -> list[str]:
+    """Return all available baseline and adaptive pipeline names."""
+    return list(AVAILABLE_PIPELINES)
+
+
 @app.post("/estimate", response_model=EstimateResponse)
 def run_estimate(payload: EstimateRequest) -> EstimateResponse:
     """Compute heuristic complexity features and timing without calling LLMs."""
@@ -169,30 +180,42 @@ def run_query(payload: QueryRequest) -> QueryResponse:
         for plan in trace.plans
         for step in plan.steps
     }
-    type_by_step = {
-        (plan.plan_id, step.step_id): step.type
-        for plan in trace.plans
-        for step in plan.steps
-    }
     first_error = next(
         (result.error for result in trace.step_results if result.error is not None),
         None,
     )
+    final_plan = trace.plans[-1] if trace.plans else None
     retrieved_items: list[RetrievedItem] = []
-    for result in trace.step_results:
-        if (
-            type_by_step.get((result.plan_id, result.step_id)) == "retrieve"
-            and result.error is None
-            and result.output
-        ):
-            for item in json.loads(result.output):
-                retrieved_items.append(
-                    RetrievedItem(
-                        passage_id=item["passage_id"],
-                        title=item["title"],
-                        score=float(item["score"]),
+    if final_plan is not None:
+        final_types = {step.step_id: step.type for step in final_plan.steps}
+        for result in trace.step_results:
+            if (
+                result.plan_id == final_plan.plan_id
+                and final_types.get(result.step_id) == "retrieve"
+                and result.error is None
+                and result.output
+            ):
+                for item in json.loads(result.output):
+                    retrieved_items.append(
+                        RetrievedItem(
+                            passage_id=item["passage_id"],
+                            title=item["title"],
+                            score=float(item["score"]),
+                        )
                     )
-                )
+
+    probe_score: Optional[float] = None
+    if len(trace.plans) >= 2 and trace.plans[0].router_name == "rules_probe":
+        probe_plan = trace.plans[0]
+        for result in trace.step_results:
+            if (
+                result.plan_id == probe_plan.plan_id
+                and result.error is None
+                and result.output
+            ):
+                probe_passages = json.loads(result.output)
+                probe_score = float(probe_passages[0]["score"]) if probe_passages else 0.0
+                break
 
     return QueryResponse(
         query_id=trace.query.query_id,
@@ -216,6 +239,11 @@ def run_query(payload: QueryRequest) -> QueryResponse:
             for result in trace.step_results
         ],
         retrieved=retrieved_items,
+        features=trace.features,
+        route_reason=final_plan.route_reason if final_plan is not None else None,
+        plan_versions=len(trace.plans),
+        routing_overhead_ms=trace.routing_overhead_ms,
+        probe_score=probe_score,
     )
 
 

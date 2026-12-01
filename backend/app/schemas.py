@@ -76,6 +76,7 @@ class Plan(BaseModel):
     budget: Budget
     version: int = Field(default=1, ge=1)
     router_name: str = Field(..., min_length=1)
+    route_reason: Optional[str] = None
 
 
 class StepResult(BaseModel):
@@ -113,13 +114,17 @@ class Trace(BaseModel):
     final_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     total_cost: float = Field(default=0.0, ge=0.0)
     total_latency_ms: float = Field(default=0.0, ge=0.0)
+    routing_overhead_ms: float = Field(default=0.0, ge=0.0)
     correct: Optional[bool] = None
     created_at: datetime = Field(default_factory=_utc_now)
 
     def recompute_totals(self) -> None:
-        """Recompute total_cost and total_latency_ms from recorded step_results."""
+        """Recompute total_cost and total_latency_ms (step latencies + routing overhead)."""
         self.total_cost = sum(result.cost for result in self.step_results)
-        self.total_latency_ms = sum(result.latency_ms for result in self.step_results)
+        self.total_latency_ms = (
+            sum(result.latency_ms for result in self.step_results)
+            + self.routing_overhead_ms
+        )
 
 
 class RetrievedPassage(BaseModel):

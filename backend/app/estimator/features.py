@@ -6,6 +6,7 @@ import time
 from app.estimator.constants import (
     ADVICE_PHRASES,
     CALC_WORDS,
+    CRITICAL_RISK_KEYWORDS,
     DIFFICULTY_FACTOID_REDUCTION,
     DIFFICULTY_LENGTH_WEIGHT,
     DIFFICULTY_MULTIPART_DIVISOR,
@@ -16,13 +17,16 @@ from app.estimator.constants import (
     DIFFICULTY_SHORT_FACTOID_MAX_WORDS,
     DIFFICULTY_WORD_NORM_DIVISOR,
     FACTOID_OPENERS,
+    FIRST_PERSON_CUES,
     REASONING_CUES,
     RETRIEVAL_DOC_CUES,
     RETRIEVAL_MAX_WORDS,
     RETRIEVAL_WH_OPENERS,
     RISK_ADVICE_BONUS,
+    RISK_CRITICAL_HIT_SCORE,
     RISK_EXTRA_HIT_INCREMENT,
     RISK_FIRST_HIT_SCORE,
+    RISK_FIRST_PERSON_BONUS,
     RISK_KEYWORDS,
     RISK_MAX_EXTRA_HITS,
     RISK_NO_HIT_SCORE,
@@ -40,8 +44,10 @@ def _compile_combined_pattern(phrases: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(rf"\b(?:{joined})\b", re.IGNORECASE)
 
 
+_CRITICAL_RISK_RE = _compile_combined_pattern(CRITICAL_RISK_KEYWORDS)
 _RISK_RE = _compile_combined_pattern(RISK_KEYWORDS)
 _ADVICE_RE = _compile_combined_pattern(ADVICE_PHRASES)
+_FIRST_PERSON_RE = _compile_combined_pattern(FIRST_PERSON_CUES)
 _REASONING_RE = _compile_combined_pattern(REASONING_CUES)
 _FACTOID_RE = _compile_combined_pattern(FACTOID_OPENERS)
 _RETRIEVAL_WH_RE = _compile_combined_pattern(RETRIEVAL_WH_OPENERS)
@@ -132,16 +138,24 @@ def looks_like_calculation(text: str) -> bool:
 
 
 def _compute_risk_score(text: str) -> float:
-    """Score domain risk in 0..1 from keyword hits and advice-seeking phrases."""
-    distinct_hits = {match.group(0).lower() for match in _RISK_RE.finditer(text)}
-    hits = len(distinct_hits)
-    if hits == 0:
+    """Score domain risk in 0..1 from critical/ordinary keywords, advice, and first-person cues."""
+    has_critical = bool(_CRITICAL_RISK_RE.search(text))
+    ordinary_hits = len({match.group(0).lower() for match in _RISK_RE.finditer(text)})
+
+    if not has_critical and ordinary_hits == 0:
         return RISK_NO_HIT_SCORE
 
-    extra_hits = min(hits - 1, RISK_MAX_EXTRA_HITS)
-    score = RISK_FIRST_HIT_SCORE + (extra_hits * RISK_EXTRA_HIT_INCREMENT)
+    if has_critical:
+        extra_hits = min(ordinary_hits, RISK_MAX_EXTRA_HITS)
+        score = RISK_CRITICAL_HIT_SCORE + (extra_hits * RISK_EXTRA_HIT_INCREMENT)
+    else:
+        extra_hits = min(ordinary_hits - 1, RISK_MAX_EXTRA_HITS)
+        score = RISK_FIRST_HIT_SCORE + (extra_hits * RISK_EXTRA_HIT_INCREMENT)
+
     if _ADVICE_RE.search(text):
         score += RISK_ADVICE_BONUS
+    if _FIRST_PERSON_RE.search(text):
+        score += RISK_FIRST_PERSON_BONUS
     return min(1.0, max(0.0, score))
 
 

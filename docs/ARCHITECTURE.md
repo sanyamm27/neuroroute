@@ -86,8 +86,9 @@ All data contracts are implemented as Pydantic v2 models in [`backend/app/schema
 | `query_id` | `str` | Non-empty | Associated query ID. |
 | `steps` | `list[Step]` | `[]` | Ordered/DAG steps to execute. |
 | `budget` | `Budget` | Required | Compute budget governing this plan. |
-| `version` | `int` | `>= 1`, default `1` | Plan version; increments on escalation. |
-| `router_name` | `str` | Non-empty | Router or baseline identifier (e.g., `"rules"`, `"learned"`, `"fixed_small"`). |
+| `version` | `int` | `>= 1`, default `1` | Plan version; increments on probe-then-plan or escalation. |
+| `router_name` | `str` | Non-empty | Router or baseline identifier (e.g., `"rules"`, `"rules_probe"`, `"learned"`, `"always_small"`). |
+| `route_reason` | `Optional[str]` | `None` | Human-readable explanation of why this plan was selected. |
 
 ### `StepResult`
 
@@ -124,7 +125,8 @@ All data contracts are implemented as Pydantic v2 models in [`backend/app/schema
 | `final_answer` | `str` | `""` | Final response returned to the caller. |
 | `final_confidence` | `Optional[float]` | `None` (`0.0 .. 1.0`) | Final confidence score if computed. |
 | `total_cost` | `float` | `0.0` (`>= 0.0`) | Sum of step costs (updated via `recompute_totals()`). |
-| `total_latency_ms` | `float` | `0.0` (`>= 0.0`) | Sum of step latencies (updated via `recompute_totals()`). |
+| `total_latency_ms` | `float` | `0.0` (`>= 0.0`) | Sum of step latencies plus `routing_overhead_ms` (updated via `recompute_totals()`). |
+| `routing_overhead_ms` | `float` | `0.0` (`>= 0.0`) | Measured estimator plus router decision latency in milliseconds. |
 | `correct` | `Optional[bool]` | `None` | Ground-truth correctness label populated by evaluation scripts. |
 | `created_at` | `datetime` | UTC `datetime.now(timezone.utc)` | Trace creation timestamp. |
 
@@ -209,12 +211,25 @@ The `llm` package provides a provider-agnostic synchronous text-generation inter
 
 ### Query Gateway (`backend/app/gateway/service.py`)
 
-- `handle_query(text, pipeline_name="always_small", image_ref=None, cfg=None, retriever=None)` executes the fixed-baseline lifecycle:
-  1. Creates a `Query` object.
-  2. Builds a `Plan` via `build_fixed_plan`.
-  3. Runs the plan via `run_plan`.
-  4. Sets `final_answer` from the last successful `generate` step (or `""` if it failed or was skipped).
-  5. Assembles `Trace`, calls `recompute_totals()`, persists via `save_trace`, and returns the `Trace`.
+- `AVAILABLE_PIPELINES` lists `always_small`, `always_large`, `fixed_rag`, and `neuroroute_rules`.
+- For fixed pipelines, `handle_query(...)` creates a `Query`, builds a static `Plan` via `build_fixed_plan`, runs `run_plan`, sets `final_answer`, calls `recompute_totals()`, and calls `save_trace`.
+- For `neuroroute_rules`:
+  1. Runs `estimate_timed` to obtain `Features` and estimator latency.
+  2. Times `router/rules.py` decisions (`needs_probe`, `build_probe_plan`, `build_adaptive_plan`) to compute `routing_overhead_ms`.
+  3. If `needs_probe(features)` is True, executes a version-1 probe plan (`rules_probe`) using a per-request `_PerRequestRetriever` wrapper, extracts the top-1 `probe_score` (`None` on retrieval error), and builds the final plan as version `2` (otherwise builds the final plan directly as version `1`).
+  4. Executes the final plan (with `_PerRequestRetriever` returning any cached `(query_text, top_k)` hit within the same request at `latency_ms=0.0` so retrieval time is not double-counted).
+  5. Records `plans`, all `step_results`, `routing_overhead_ms`, and `final_answer` from the last successful `generate` step of the final plan, calls `recompute_totals()`, and saves the `Trace`.
+
+## Adaptive Rules Router (`backend/app/router/rules.py` & `constants.py`)
+
+Pure decision logic (no I/O or model calls) controlled by constants (`DIFFICULTY_MEDIUM = 0.45`, `DIFFICULTY_LARGE = 0.70`, `PROBE_SCORE_THRESHOLD = 0.4019` [provisional], and `TIER_BUDGETS`):
+
+| Priority | Condition | Plan Steps | Budget Tier |
+|----------|-----------|------------|-------------|
+| 1 | `needs_tool` is True | `tool` (`calculator`) -> `generate` (`small_llm`) | `features.predicted_tier` |
+| 2 | `predicted_tier == "high_risk"` | `retrieve` -> `generate` (`large_llm`) if `needs_retrieval`, else `generate` (`large_llm`) | `high_risk` |
+| 3 | `needs_retrieval` or `probe_score >= PROBE_SCORE_THRESHOLD` | `retrieve` -> `generate` (`large_llm` if `difficulty >= 0.70` else `medium_llm`) | `features.predicted_tier` |
+| 4 | General fallback (including probe miss or probe failure) | `generate` (`large_llm` if `>= 0.70`, `medium_llm` if `>= 0.45`, else `small_llm`) | `features.predicted_tier` |
 
 ## HTTP API Endpoints (`backend/app/main.py`)
 
@@ -223,8 +238,9 @@ App startup runs `init_db(settings.db_path)` via FastAPI `lifespan`, followed by
 | Method | Path | Query / Body | Response | Notes |
 |--------|------|--------------|----------|-------|
 | `GET` | `/health` | — | `{"status": "ok"}` | Service liveness check. |
+| `GET` | `/pipelines` | — | `list[str]` | Lists available pipelines (`always_small`, `always_large`, `fixed_rag`, `neuroroute_rules`). |
 | `POST` | `/estimate` | Body: `{text, has_image=false}` | `EstimateResponse` (`features`, `latency_ms`) | Runs heuristic complexity/capability estimation without LLM calls; returns `422` for blank `text`. |
-| `POST` | `/query` | Body: `{text, pipeline="always_small", image_ref=null}` | `QueryResponse` (`query_id`, `pipeline_name`, `answer`, `total_cost`, `total_latency_ms`, `input_tokens`, `output_tokens`, `error`, `steps`, `retrieved`) | `retrieved` lists `{passage_id, title, score}` from successful `retrieve` steps (or `[]`). Returns HTTP `200` even if a step errors; HTTP `422` for blank `text` or unknown `pipeline`. |
+| `POST` | `/query` | Body: `{text, pipeline="always_small", image_ref=null}` | `QueryResponse` (`query_id`, `pipeline_name`, `answer`, `total_cost`, `total_latency_ms`, `input_tokens`, `output_tokens`, `error`, `steps`, `retrieved`, `features`, `route_reason`, `plan_versions`, `routing_overhead_ms`, `probe_score`) | `retrieved` lists `{passage_id, title, score}` from the final plan's `retrieve` step (or `[]`). Returns HTTP `200` even if a step errors; HTTP `422` for blank `text` or unknown `pipeline`. |
 | `GET` | `/traces` | Query: `pipeline_name`, `limit=100` | `list[TraceSummary]` | Lists newest traces first, optionally filtered by `pipeline_name`. |
 | `GET` | `/traces/{query_id}` | Query: `pipeline_name` | Full `Trace` JSON | Returns `404` when no matching trace exists. |
 
