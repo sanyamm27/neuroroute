@@ -1,0 +1,35 @@
+{
+  "seed": 42,
+  "sample_size": 300,
+  "date": "2026-12-01T07:50:41.054180+00:00",
+  "needs_retrieval_fraction": 0.62,
+  "needs_tool_fraction": 0.0,
+  "tier_fractions": {
+    "easy": 0.3533,
+    "moderate": 0.61,
+    "high_risk": 0.0367
+  },
+  "latency_ms": {
+    "mean": 0.6602,
+    "median": 0.2425,
+    "p95": 0.5969
+  },
+  "needs_tool_examples": [],
+  "not_needs_retrieval_examples": [
+    "What are the little tentacles that cydippids have called?",
+    "Electrolysis of what can be used to produce oxygen and hydrogen?",
+    "How many other important people sent letters?",
+    "What is an alternate way to make starch?",
+    "What is the process of constructing a building or infrastructure?",
+    "How many will the host committee dedicate to local charities?",
+    "For what purpose is oxygen used by animal life?",
+    "What types of engines are steam engines?",
+    "In what process are electrons recycled?",
+    "What third type of plea uses creative words?",
+    "What objects in organisms absorb singlet oxygen to prevent harm?",
+    "In a market economy, what is inequality a reflection of?",
+    "Ctenophores are less complex than what other group?",
+    "In contrast how were Catholic saints portrayed?",
+    "Infrastructure is often called what?"
+  ]
+}

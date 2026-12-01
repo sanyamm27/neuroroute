@@ -49,6 +49,21 @@ _HAS_OPERATOR_OR_FUNC_RE = re.compile(
     r"(?:\*\*|[+\-*/%^]|\b(?:sqrt|abs|round|floor|ceil)\s*\()",
     re.IGNORECASE,
 )
+# Guard patterns masked before scanning so dates, seasons, scores, and phone numbers
+# are never misclassified as arithmetic subtraction or division.
+_SUM_OF_RE = re.compile(
+    r"\bsum\s+of\s+(\d+(?:\.\d+)?)\s+and\s+(\d+(?:\.\d+)?)\b",
+    re.IGNORECASE,
+)
+_PHONE_OR_ID_RE = re.compile(r"\b\d{2,4}(?:-\d{2,4}){2,}\b")
+_SLASH_DATE_RE = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b")
+_YEAR_RANGE_RE = re.compile(r"\b(?:19|20)\d{2}\s*-\s*(?:\d{2}|(?:19|20)\d{2})\b")
+_UNSPACED_DASH_PAIR_RE = re.compile(r"(?<!\()\b\d+-\d+\b(?!\))")
+_CALC_INTENT_PREFIX_RE = re.compile(
+    r"\b(?:calculate|compute|evaluate|solve)\b|"
+    r"\b(?:what\s+is|what's)\s+(?:[\d(]|-\s*\d|sqrt|abs|round|floor|ceil)",
+    re.IGNORECASE,
+)
 
 
 class _CalcError(Exception):
@@ -240,6 +255,14 @@ def extract_expression(text: str) -> Optional[str]:
         return None
 
     normalized = text.strip()
+    # Mask phone/ID numbers, slash dates, and year/season ranges before scanning.
+    normalized = _PHONE_OR_ID_RE.sub(" ", normalized)
+    normalized = _SLASH_DATE_RE.sub(" ", normalized)
+    normalized = _YEAR_RANGE_RE.sub(" ", normalized)
+    if not _CALC_INTENT_PREFIX_RE.search(normalized):
+        normalized = _UNSPACED_DASH_PAIR_RE.sub(" ", normalized)
+
+    normalized = _SUM_OF_RE.sub(r"\1 + \2", normalized)
     normalized = _SQRT_PHRASE_RE.sub(r"sqrt(\1)", normalized)
     normalized = _PERCENT_OF_RE.sub(r"(\1/100)*\2", normalized)
 

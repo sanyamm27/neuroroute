@@ -11,9 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
+from app.estimator.features import estimate_timed
 from app.gateway.service import handle_query
 from app.retrieval.service import retrieve
-from app.schemas import Trace
+from app.schemas import Features, Trace
 from app.telemetry.db import init_db
 from app.telemetry.store import get_trace, list_traces
 
@@ -114,11 +115,40 @@ class TraceSummary(BaseModel):
     created_at: datetime
 
 
+class EstimateRequest(BaseModel):
+    """HTTP request payload for POST /estimate."""
+
+    text: str
+    has_image: bool = False
+
+    @field_validator("text")
+    @classmethod
+    def text_must_not_be_blank(cls, value: str) -> str:
+        """Reject empty or whitespace-only query strings with HTTP 422."""
+        if not value.strip():
+            raise ValueError("Query text must not be empty.")
+        return value
+
+
+class EstimateResponse(BaseModel):
+    """HTTP response payload for POST /estimate."""
+
+    features: Features
+    latency_ms: float
+
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     """Return service health status."""
     _ = settings.app_env
     return {"status": "ok"}
+
+
+@app.post("/estimate", response_model=EstimateResponse)
+def run_estimate(payload: EstimateRequest) -> EstimateResponse:
+    """Compute heuristic complexity features and timing without calling LLMs."""
+    features, latency_ms = estimate_timed(payload.text, has_image=payload.has_image)
+    return EstimateResponse(features=features, latency_ms=latency_ms)
 
 
 @app.post("/query", response_model=QueryResponse)

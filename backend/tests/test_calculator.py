@@ -146,6 +146,12 @@ def test_extract_expression_cases() -> None:
     assert evaluate(e4).formatted == "12"
 
     assert extract_expression("who wrote Hamlet") is None
+    assert extract_expression("Who won in the 2015-16 season?") is None
+    assert extract_expression("What was the final score, 24-10, in Super Bowl 50?") is None
+    assert extract_expression("Between 1990-1995 which team won most titles?") is None
+    assert extract_expression("When was the treaty signed, February 7, 2016?") is None
+    assert extract_expression("On 7/2/2016 what happened?") is None
+    assert extract_expression("Call 555-123-4567 for details") is None
 
 
 def test_tool_step_in_run_plan_success_and_errors() -> None:

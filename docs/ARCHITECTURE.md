@@ -223,6 +223,7 @@ App startup runs `init_db(settings.db_path)` via FastAPI `lifespan`, followed by
 | Method | Path | Query / Body | Response | Notes |
 |--------|------|--------------|----------|-------|
 | `GET` | `/health` | — | `{"status": "ok"}` | Service liveness check. |
+| `POST` | `/estimate` | Body: `{text, has_image=false}` | `EstimateResponse` (`features`, `latency_ms`) | Runs heuristic complexity/capability estimation without LLM calls; returns `422` for blank `text`. |
 | `POST` | `/query` | Body: `{text, pipeline="always_small", image_ref=null}` | `QueryResponse` (`query_id`, `pipeline_name`, `answer`, `total_cost`, `total_latency_ms`, `input_tokens`, `output_tokens`, `error`, `steps`, `retrieved`) | `retrieved` lists `{passage_id, title, score}` from successful `retrieve` steps (or `[]`). Returns HTTP `200` even if a step errors; HTTP `422` for blank `text` or unknown `pipeline`. |
 | `GET` | `/traces` | Query: `pipeline_name`, `limit=100` | `list[TraceSummary]` | Lists newest traces first, optionally filtered by `pipeline_name`. |
 | `GET` | `/traces/{query_id}` | Query: `pipeline_name` | Full `Trace` JSON | Returns `404` when no matching trace exists. |
@@ -245,4 +246,15 @@ The `retrieval` package provides dense semantic search over the local SQuAD v1.1
 ## Tools Module (`backend/app/tools`)
 
 - [`calculator.py`](../backend/app/tools/calculator.py): Standard-library-only arithmetic evaluator (`evaluate(expression) -> CalcResult`) using `ast.parse(..., mode="eval")` and manual AST walking (never `eval`/`exec`/`compile`). Supports ints/floats (rejecting `bool`), `+ - * / // % **`, unary `+/-`, constants `pi`/`e`, allowlisted functions (`sqrt`, `abs`, `round`, `floor`, `ceil` with positional args only), percentage literal conversion (`15%` -> `(15/100)` when not followed by a digit or `(`), and strict length/AST/exponent/magnitude limits.
-- `extract_expression(text) -> Optional[str]` extracts arithmetic expressions from natural-language math phrases (`+`, `-`, `*`, `/`, `x`, `÷`, `^`, `X% of Y`, `plus`, `minus`, `times`, `multiplied by`, `divided by`, `over`, `to the power of`, `square root of N`) without calling an LLM.
+- `extract_expression(text) -> Optional[str]` extracts arithmetic expressions from natural-language math phrases (`+`, `-`, `*`, `/`, `x`, `÷`, `^`, `X% of Y`, `plus`, `minus`, `times`, `multiplied by`, `divided by`, `over`, `to the power of`, `square root of N`) without calling an LLM, masking out dates, year/season ranges, scores, and phone numbers.
+
+## Complexity Estimator Module (`backend/app/estimator`)
+
+The `estimator` package uses pure Python standard library (`re`, `time`) with zero LLM or retrieval calls:
+
+- [`constants.py`](../backend/app/estimator/constants.py): Centralizes all risk keywords, advice-seeking phrases, reasoning/multi-part/factoid cues, calculation words, weights, and tier thresholds for tuning or future replacement.
+- [`features.py`](../backend/app/estimator/features.py): Exposes `estimate(text, has_image=False) -> Features`, `estimate_timed(text, has_image=False) -> tuple[Features, float]`, and `looks_like_calculation(text) -> bool`.
+  - **Risk scoring:** `0.0` with no hit; `0.6` on first distinct keyword hit; `+0.1` per additional distinct hit (up to 4 extra); `+0.2` if an advice-seeking phrase is present; clipped to `0..1`.
+  - **Difficulty scoring:** Weighted combination of normalized word length (`words/60`), reasoning cues, and multi-part cues minus a reduction for short factoid openers, clipped to `0..1`.
+  - **Capability flags:** `needs_tool` via `looks_like_calculation` (gated by date/season/score/phone guards + `extract_expression` confirmation); `needs_retrieval` for wh-openers paired with capitalized non-first words or 4-digit years (when not a calculation) or explicit document cues (`"according to"`, `"the document"`, `"the passage"`, `"the article"`); `needs_vision = has_image`.
+  - **Tier rules:** `"high_risk"` if `risk_score >= 0.6`; else `"moderate"` if `needs_retrieval or needs_tool or difficulty_score >= 0.45`; else `"easy"`.

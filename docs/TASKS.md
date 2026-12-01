@@ -9,8 +9,9 @@
 | Task 5 | Implement `retrieval` index, corpus download/build scripts, and retrieval recall evaluation | Solo Dev / Antigravity | done |
 | Task 6 | Add `retrieve` step support to `executor` plus `fixed_rag` baseline | Solo Dev / Antigravity | done |
 | Task 7 | Implement calculator tool and `tool` step support | Solo Dev / Antigravity | done |
-| Task 8 | Implement complexity `estimator` | TBD | todo |
+| Task 8 | Implement complexity `estimator` | Solo Dev / Antigravity | done |
 | Task 9 | Implement rules-based `router` | TBD | todo |
-| Task 10 | Implement `confidence` scoring, verifier step, and `escalation` controller | TBD | todo |
-| Task 11 | Build benchmark dataset, run baselines vs NeuroRoute, and train learned router | TBD | todo |
-| Task 12 | Build frontend Playground, Compare mode, Dashboard, and Trace viewer | TBD | todo |
+| Task 10 | Build benchmark dataset and evaluation harness | TBD | todo |
+| Task 11 | Implement `confidence` scoring, verifier step, and `escalation` controller | TBD | todo |
+| Task 12 | Run baselines vs NeuroRoute on benchmark and train learned router | TBD | todo |
+| Task 13 | Build frontend Playground, Compare mode, Dashboard, and Trace viewer | TBD | todo |
