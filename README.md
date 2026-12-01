@@ -6,10 +6,13 @@ NeuroRoute is an adaptive AI inference system (SpectoV National Hackathon SNH'26
 
 ### Backend
 
+Create and use a Python 3.12 virtual environment in `backend/.venv`:
+
 ```bash
+py -3.12 -m venv backend/.venv
+backend/.venv/Scripts/python -m pip install -r backend/requirements.txt
 cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+.venv/Scripts/python -m uvicorn app.main:app --reload
 ```
 
 Verify the health endpoint:
@@ -22,7 +25,7 @@ Run backend tests:
 
 ```bash
 cd backend
-pytest
+.venv/Scripts/python -m pytest
 ```
 
 ### Frontend
