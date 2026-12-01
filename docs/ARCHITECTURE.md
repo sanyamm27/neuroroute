@@ -198,8 +198,14 @@ The `llm` package provides a provider-agnostic synchronous text-generation inter
 - **Dependency failure handling:** A `step_id -> StepResult` map is maintained during execution. Any step whose dependency failed (`error is not None`) is skipped and receives `StepResult(error="dependency <step_id> failed", latency_ms=0.0, input_tokens=0, output_tokens=0, cost=0.0)`.
 - **Step types:**
   - `retrieve`: Calls `retrieve(query.text, top_k=..., cfg=...)` (injectable for offline tests), serializes `[ {passage_id, title, text, score} ]` as JSON into `StepResult.output`, records `RetrievalResult.latency_ms`, and records `cost=0.0` (local embeddings). Retrieval errors are captured in `StepResult.error`.
-  - `generate`: If it depends on a successful `retrieve` step, formats `[1] <title>: <text>` blocks into `RAG_PROMPT` and uses `RAG_SYSTEM` from `prompts.py`. Otherwise uses `query.text` and `DEFAULT_SYSTEM_PROMPT`. LLM failures are recorded in `StepResult.error` and never raised.
-  - `tool` / `verify`: Not implemented yet; return `StepResult` with `error="step type not implemented yet"`.
+  - `tool`: Supports `component="calculator"`. Reads `step.params.get("expression")` or extracts an arithmetic expression via `extract_expression(query.text)`, evaluates it via `evaluate()`, measures `latency_ms` with `time.perf_counter()`, and stores `"<expression> = <formatted>"` in `StepResult.output` with zero tokens/cost. Missing expressions, calculator errors, and unknown tool components are recorded in `StepResult.error`.
+  - `generate`: `build_grounded_prompt(question, passages=None, tool_results=None)` selects `(system, prompt)`:
+    - retrieved passages only: `RAG_SYSTEM` + `RAG_PROMPT` (`[1] <title>: <text>` blocks);
+    - tool results only: `TOOL_SYSTEM` + `TOOL_PROMPT` (`Tool result:` block);
+    - both retrieve and tool dependencies: `RAG_WITH_TOOL_SYSTEM` + `RAG_WITH_TOOL_PROMPT` (`Context:` followed by `Tool result:` then `Question:`);
+    - neither: `DEFAULT_SYSTEM_PROMPT` + plain `query.text`.
+    LLM failures are recorded in `StepResult.error` and never raised.
+  - `verify`: Not implemented yet; returns `StepResult` with `error="step type not implemented yet"`.
 
 ### Query Gateway (`backend/app/gateway/service.py`)
 
@@ -212,7 +218,7 @@ The `llm` package provides a provider-agnostic synchronous text-generation inter
 
 ## HTTP API Endpoints (`backend/app/main.py`)
 
-App startup runs `init_db(settings.db_path)` via FastAPI `lifespan`, with CORS enabled for `http://localhost:5173` and `http://127.0.0.1:5173`.
+App startup runs `init_db(settings.db_path)` via FastAPI `lifespan`, followed by an optional retriever warm-up (`retrieve("warmup", top_k=1)`) when `WARMUP_RETRIEVER=true` (logging a warning and continuing if the index is missing so cold-start loading does not skew per-query latency), with CORS enabled for `http://localhost:5173` and `http://127.0.0.1:5173`.
 
 | Method | Path | Query / Body | Response | Notes |
 |--------|------|--------------|----------|-------|
@@ -235,3 +241,8 @@ The `retrieval` package provides dense semantic search over the local SQuAD v1.1
 2. `backend/scripts/build_corpus_index.py` deduplicates paragraphs into `data/corpus.jsonl` (`CORPUS_PATH`) and builds `data/index/embeddings.npy` + `data/index/meta.json` (`INDEX_DIR`).
 3. `retrieve()` returns `RetrievalResult` (`passages: list[RetrievedPassage]`, `latency_ms`, `embedding_model`), raising a clear `FileNotFoundError` if index files are missing.
 4. `backend/scripts/eval_retrieval.py` evaluates recall@1/3/5 and mean latency on 300 sampled SQuAD questions and saves `eval/results/retrieval_recall.json`.
+
+## Tools Module (`backend/app/tools`)
+
+- [`calculator.py`](../backend/app/tools/calculator.py): Standard-library-only arithmetic evaluator (`evaluate(expression) -> CalcResult`) using `ast.parse(..., mode="eval")` and manual AST walking (never `eval`/`exec`/`compile`). Supports ints/floats (rejecting `bool`), `+ - * / // % **`, unary `+/-`, constants `pi`/`e`, allowlisted functions (`sqrt`, `abs`, `round`, `floor`, `ceil` with positional args only), percentage literal conversion (`15%` -> `(15/100)` when not followed by a digit or `(`), and strict length/AST/exponent/magnitude limits.
+- `extract_expression(text) -> Optional[str]` extracts arithmetic expressions from natural-language math phrases (`+`, `-`, `*`, `/`, `x`, `÷`, `^`, `X% of Y`, `plus`, `minus`, `times`, `multiplied by`, `divided by`, `over`, `to the power of`, `square root of N`) without calling an LLM.

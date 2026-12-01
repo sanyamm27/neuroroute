@@ -49,6 +49,7 @@ def offline_rag_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "db_path", db_path)
     monkeypatch.setattr(settings, "llm_mock", True)
     monkeypatch.setattr(settings, "retrieval_top_k", 2)
+    monkeypatch.setattr(settings, "warmup_retriever", False)
 
     embedder = HashingEmbedder(dim=128)
     index = DenseIndex.build(_TEST_PASSAGES, embedder)

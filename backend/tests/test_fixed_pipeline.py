@@ -21,6 +21,7 @@ def api_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_path = tmp_path / "test_gateway.db"
     monkeypatch.setattr(settings, "db_path", db_path)
     monkeypatch.setattr(settings, "llm_mock", True)
+    monkeypatch.setattr(settings, "warmup_retriever", False)
     with TestClient(app) as client:
         yield client, db_path
 

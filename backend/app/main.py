@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 from datetime import datetime
 import json
+import logging
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query as QueryParam
@@ -11,15 +12,25 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
 from app.gateway.service import handle_query
+from app.retrieval.service import retrieve
 from app.schemas import Trace
 from app.telemetry.db import init_db
 from app.telemetry.store import get_trace, list_traces
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize SQLite telemetry tables when the application starts."""
+    """Initialize SQLite telemetry tables and optionally warm up retrieval."""
     init_db(settings.db_path)
+    if settings.warmup_retriever:
+        # Warm up the corpus and embedding model once at startup so cold-start
+        # loading time is excluded from per-query latency measurements.
+        try:
+            retrieve("warmup", top_k=1, cfg=settings)
+        except Exception as exc:
+            logger.warning("Retriever warm-up skipped: %s", exc)
     yield
 
 

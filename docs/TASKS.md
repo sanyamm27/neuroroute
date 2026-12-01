@@ -8,7 +8,7 @@
 | Task 4 | Implement `gateway`, `POST /query` endpoint, and `always_small` / `always_large` fixed baselines | Solo Dev / Antigravity | done |
 | Task 5 | Implement `retrieval` index, corpus download/build scripts, and retrieval recall evaluation | Solo Dev / Antigravity | done |
 | Task 6 | Add `retrieve` step support to `executor` plus `fixed_rag` baseline | Solo Dev / Antigravity | done |
-| Task 7 | Implement calculator tool and `tool` step support | TBD | todo |
+| Task 7 | Implement calculator tool and `tool` step support | Solo Dev / Antigravity | done |
 | Task 8 | Implement complexity `estimator` | TBD | todo |
 | Task 9 | Implement rules-based `router` | TBD | todo |
 | Task 10 | Implement `confidence` scoring, verifier step, and `escalation` controller | TBD | todo |

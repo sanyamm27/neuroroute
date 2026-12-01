@@ -2,13 +2,16 @@
 
 import inspect
 import json
+import time
 from typing import Any, Callable, Optional
 
 from app.config import Settings, settings
-from app.executor.prompts import DEFAULT_SYSTEM_PROMPT, RAG_SYSTEM, build_rag_prompt
+from app.executor.prompts import build_grounded_prompt
 from app.llm.factory import get_client
 from app.retrieval.service import retrieve as default_retrieve
 from app.schemas import Plan, Query, Step, StepResult
+from app.tools.calculator import evaluate as evaluate_expression
+from app.tools.calculator import extract_expression
 
 DEFAULT_MAX_TOKENS = 512
 DEFAULT_TEMPERATURE = 0.0
@@ -100,29 +103,87 @@ def _run_retrieve_step(
     )
 
 
+def _run_tool_step(
+    step: Step,
+    plan_id: str,
+    query: Query,
+) -> StepResult:
+    """Execute a deterministic tool step (currently only 'calculator')."""
+    if step.component != "calculator":
+        return _zero_error_result(
+            step.step_id,
+            plan_id,
+            f"Unknown tool component: {step.component!r}",
+        )
+
+    raw_expression = step.params.get("expression")
+    expression = (
+        str(raw_expression).strip()
+        if raw_expression is not None and str(raw_expression).strip()
+        else extract_expression(query.text)
+    )
+    if not expression:
+        return _zero_error_result(step.step_id, plan_id, "no expression found")
+
+    start = time.perf_counter()
+    calc_result = evaluate_expression(expression)
+    latency_ms = (time.perf_counter() - start) * 1000.0
+
+    if calc_result.error is not None:
+        return StepResult(
+            step_id=step.step_id,
+            plan_id=plan_id,
+            output="",
+            latency_ms=latency_ms,
+            input_tokens=0,
+            output_tokens=0,
+            cost=0.0,
+            error=calc_result.error,
+        )
+
+    return StepResult(
+        step_id=step.step_id,
+        plan_id=plan_id,
+        output=f"{calc_result.expression} = {calc_result.formatted}",
+        latency_ms=latency_ms,
+        input_tokens=0,
+        output_tokens=0,
+        cost=0.0,
+        error=None,
+    )
+
+
 def _resolve_generate_inputs(
     step: Step,
     query: Query,
     step_by_id: dict[str, Step],
     results_by_id: dict[str, StepResult],
 ) -> tuple[str, str]:
-    """Select prompt and system message, formatting retrieved context when present."""
+    """Select prompt and system message from upstream retrieve and tool dependencies."""
+    passages: Optional[list[dict[str, Any]]] = None
+    tool_results: list[str] = []
+
     for dep_id in step.depends_on:
         dep_step = step_by_id.get(dep_id)
         dep_result = results_by_id.get(dep_id)
-        if (
-            dep_step is not None
-            and dep_step.type == "retrieve"
-            and dep_result is not None
-            and dep_result.error is None
-        ):
-            passages = json.loads(dep_result.output) if dep_result.output else []
-            prompt = build_rag_prompt(query.text, passages)
-            system_prompt = str(step.params.get("system", RAG_SYSTEM))
-            return prompt, system_prompt
+        if dep_step is None or dep_result is None or dep_result.error is not None:
+            continue
 
-    system_prompt = str(step.params.get("system", DEFAULT_SYSTEM_PROMPT))
-    return query.text, system_prompt
+        if dep_step.type == "retrieve":
+            loaded = json.loads(dep_result.output) if dep_result.output else []
+            if passages is None:
+                passages = []
+            passages.extend(loaded)
+        elif dep_step.type == "tool" and dep_result.output:
+            tool_results.append(dep_result.output)
+
+    default_system, prompt = build_grounded_prompt(
+        query.text,
+        passages=passages,
+        tool_results=tool_results or None,
+    )
+    system_prompt = str(step.params.get("system", default_system))
+    return prompt, system_prompt
 
 
 def _run_generate_step(
@@ -206,6 +267,8 @@ def run_plan(
             step_result = _run_retrieve_step(
                 step, plan.plan_id, query, active_cfg, active_retriever
             )
+        elif step.type == "tool":
+            step_result = _run_tool_step(step, plan.plan_id, query)
         else:
             step_result = _zero_error_result(
                 step.step_id, plan.plan_id, "step type not implemented yet"

@@ -37,6 +37,7 @@ class Settings(BaseModel):
     corpus_path: Path
     index_dir: Path
     retrieval_top_k: int
+    warmup_retriever: bool
 
     default_max_tokens: int
     default_max_latency_ms: int
@@ -76,6 +77,7 @@ def load_settings() -> Settings:
         corpus_path=_resolve_repo_path(os.getenv("CORPUS_PATH", "data/corpus.jsonl")),
         index_dir=_resolve_repo_path(os.getenv("INDEX_DIR", "data/index")),
         retrieval_top_k=int(os.getenv("RETRIEVAL_TOP_K", "3")),
+        warmup_retriever=_parse_bool(os.getenv("WARMUP_RETRIEVER", "true")),
         default_max_tokens=int(os.getenv("DEFAULT_MAX_TOKENS", "1024")),
         default_max_latency_ms=int(os.getenv("DEFAULT_MAX_LATENCY_MS", "10000")),
         default_max_cost=float(os.getenv("DEFAULT_MAX_COST", "0.10")),
