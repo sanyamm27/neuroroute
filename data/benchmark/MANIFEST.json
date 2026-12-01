@@ -1,0 +1,51 @@
+{
+  "seed": 2026,
+  "date": "2026-12-01T14:05:02.652949+00:00",
+  "script_version": "1.0.0",
+  "git_commit_hash": "8a534b823cadf676da14160da1140c152ff5daf0",
+  "benchmark_jsonl_sha256": "b2cf4451f78e3c12b8e191a6ff2227e988b91a4c8ee0a8263f0546535ef527ea",
+  "total_items": 170,
+  "counts": {
+    "by_category": {
+      "document_grounded": 60,
+      "calculation": 40,
+      "everyday": 40,
+      "high_risk": 30
+    },
+    "by_subtype": {
+      "none": 100,
+      "calc_direct": 28,
+      "calc_word": 12,
+      "health": 10,
+      "legal": 10,
+      "financial": 10
+    },
+    "by_split": {
+      "tuning": 85,
+      "test": 85
+    },
+    "by_category_and_split": {
+      "document_grounded": {
+        "tuning": 30,
+        "test": 30
+      },
+      "calculation": {
+        "tuning": 20,
+        "test": 20
+      },
+      "everyday": {
+        "tuning": 20,
+        "test": 20
+      },
+      "high_risk": {
+        "tuning": 15,
+        "test": 15
+      }
+    }
+  },
+  "sources": {
+    "squad_dev_v1.1": 60,
+    "generated_template": 40,
+    "handwritten": 70
+  }
+}

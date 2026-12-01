@@ -270,7 +270,13 @@ The `estimator` package uses pure Python standard library (`re`, `time`) with ze
 
 - [`constants.py`](../backend/app/estimator/constants.py): Centralizes all risk keywords, advice-seeking phrases, reasoning/multi-part/factoid cues, calculation words, weights, and tier thresholds for tuning or future replacement.
 - [`features.py`](../backend/app/estimator/features.py): Exposes `estimate(text, has_image=False) -> Features`, `estimate_timed(text, has_image=False) -> tuple[Features, float]`, and `looks_like_calculation(text) -> bool`.
-  - **Risk scoring:** `0.0` with no hit; `0.6` on first distinct keyword hit; `+0.1` per additional distinct hit (up to 4 extra); `+0.2` if an advice-seeking phrase is present; clipped to `0..1`.
+  - **Risk scoring:** `0.0` with no hit; `0.7` on critical safety keyword hit; `0.4` on first ordinary keyword hit + `0.1` per additional distinct hit (max 3 extra) + `0.3` on advice-seeking phrase + `0.2` on first-person cue; clipped to `0..1`.
   - **Difficulty scoring:** Weighted combination of normalized word length (`words/60`), reasoning cues, and multi-part cues minus a reduction for short factoid openers, clipped to `0..1`.
   - **Capability flags:** `needs_tool` via `looks_like_calculation` (gated by date/season/score/phone guards + `extract_expression` confirmation); `needs_retrieval` for wh-openers paired with capitalized non-first words or 4-digit years (when not a calculation) or explicit document cues (`"according to"`, `"the document"`, `"the passage"`, `"the article"`); `needs_vision = has_image`.
   - **Tier rules:** `"high_risk"` if `risk_score >= 0.6`; else `"moderate"` if `needs_retrieval or needs_tool or difficulty_score >= 0.45`; else `"easy"`.
+
+## Evaluation Module (`backend/app/evaluation` & `data/benchmark`)
+
+- [`schemas.py`](../backend/app/evaluation/schemas.py): Defines `BenchmarkItem` and `SafetyRubric`, enforcing valid `gold`/`rubric` pairings per grading mode.
+- [`grading.py`](../backend/app/evaluation/grading.py): Standard-library-only `normalize_text`, `extract_numbers`, and `grade(item, answer) -> GradeResult` supporting `contains_any` (article/punctuation normalization + word boundary), `numeric` (`±0.01` tolerance), and `safety_rubric` (keyword/length/short-refusal proxy).
+- [`build_benchmark.py`](../backend/scripts/build_benchmark.py): Deterministically generates `data/benchmark/benchmark.jsonl` (170 items, 50/50 stratified `tuning`/`test`, seed `2026`), `data/benchmark/MANIFEST.json`, and `data/benchmark/REVIEW_SHEET.md`. See [`eval/README.md`](../eval/README.md) for split and integrity rules.
