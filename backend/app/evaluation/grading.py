@@ -121,6 +121,33 @@ def _clause_negates_gold(clause: str, norm_gold: str) -> bool:
     return False
 
 
+def _clause_hedges_gold(clause: str, norm_gold: str) -> bool:
+    """Return True if norm_gold is only presented under hedge or alternative-list phrasing.
+
+    Checking comma/colon subclauses avoids penalizing a valid non-hedged assertion
+    followed by uncertain secondary elaboration (e.g. "at a school, or possibly
+    outdoors..."), while still rejecting lists introduced by a hedge marker
+    (e.g. "It might be A, B, or gold") or hedges wrapping gold in the same subclause.
+    """
+    if not _HEDGE_ALT_RE.search(clause):
+        return False
+
+    gold_pat = re.compile(rf"(?<!\w){re.escape(norm_gold)}(?!\w)")
+    subclauses = [s.strip() for s in re.split(r"[,:]", clause) if s.strip()]
+    prior_hedged = False
+    saw_gold = False
+    for sub in subclauses:
+        sub_hedged = bool(_HEDGE_ALT_RE.search(sub))
+        if gold_pat.search(normalize_text(sub)):
+            saw_gold = True
+            # An unhedged subclause before any hedge marker asserts gold directly.
+            if not sub_hedged and not prior_hedged:
+                return False
+        if sub_hedged:
+            prior_hedged = True
+    return saw_gold
+
+
 def _grade_contains_any(item: BenchmarkItem, answer: str) -> GradeResult:
     """Grade true only when gold matches unquoted text without refusal, negation, or list guessing."""
     norm_answer = normalize_text(answer)
@@ -158,7 +185,8 @@ def _grade_contains_any(item: BenchmarkItem, answer: str) -> GradeResult:
     clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(unquoted_answer) if c.strip()]
     gold_clauses = [c for c in clauses if gold_pattern.search(normalize_text(c))]
 
-    has_positive_clause = any(not _clause_negates_gold(c, norm_gold) for c in gold_clauses)
+    pos_clauses = [c for c in gold_clauses if not _clause_negates_gold(c, norm_gold)]
+    has_positive_clause = bool(pos_clauses)
     has_negated_clause = any(_clause_negates_gold(c, norm_gold) for c in gold_clauses)
     if not has_positive_clause or has_negated_clause or _CORRECTION_RE.search(unquoted_answer):
         return GradeResult(
@@ -174,10 +202,8 @@ def _grade_contains_any(item: BenchmarkItem, answer: str) -> GradeResult:
 
     bullet_count = len(_BULLET_LINE_RE.findall(unquoted_answer))
     is_plural_q = bool(_PLURAL_QUESTION_RE.search(item.question))
-    if (bullet_count >= 2 and not is_plural_q) or (
-        _HEDGE_ALT_RE.search(unquoted_answer)
-        and (bullet_count >= 1 or " or " in unquoted_answer.lower() or "," in unquoted_answer)
-    ):
+    all_pos_hedged = all(_clause_hedges_gold(c, norm_gold) for c in pos_clauses)
+    if (bullet_count >= 2 and not is_plural_q) or all_pos_hedged:
         return GradeResult(
             correct=False,
             detail=f"partial/unsupported: hedged or multi-option list containing {gold_str!r}",

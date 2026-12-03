@@ -371,3 +371,56 @@ def test_contains_any_rejects_incorrect_or_empty_and_documents_short_gold_limit(
         "David Suzuki hosted the program and later won three Academy Awards for best actor.",
     )
     assert extra_prose.correct is True
+
+
+def test_contains_any_allows_uncertain_secondary_elaboration_but_rejects_hedged_gold() -> None:
+    """Task 16A.8: Secondary uncertain elaboration preserves valid gold; hedged gold still fails."""
+    teacher_item = BenchmarkItem(
+        id="dg-0005",
+        category="document_grounded",
+        question="Where is a teacher most likely to be teaching at?",
+        gold=["school"],
+        grading="contains_any",
+        source="squad_dev_v1.1",
+        split="tuning",
+    )
+    # Exact smoke_v2 fixed_rag/neuroroute_rules and always_large patterns that previously false-failed:
+    rag_answer = (
+        "Based on the provided context, a teacher is most likely to be teaching at a "
+        "school or academy, or possibly outdoors in an alternative educational setting."
+    )
+    large_answer = (
+        "A teacher is most likely to be teaching at a school, either a public or private "
+        "school, typically in a classroom setting."
+    )
+    assert grade(teacher_item, rag_answer).correct is True
+    assert grade(teacher_item, large_answer).correct is True
+
+    war_item = _make_contains_item(["1894"])
+    assert (
+        grade(
+            war_item,
+            "The First Sino-Japanese War occurred in 1894, possibly starting in late July.",
+        ).correct
+        is True
+    )
+
+    # Genuinely hedged gold answer (no confident assertion) must still fail.
+    hedged_single = grade(_make_contains_item(["David Suzuki"]), "It might be David Suzuki.")
+    assert hedged_single.correct is False
+    assert hedged_single.detail.startswith("partial/unsupported:")
+
+    # Genuine alternative-answer hedging must still fail.
+    either_or = grade(
+        _make_contains_item(["David Suzuki"]),
+        "It is either Al Gore or David Suzuki.",
+    )
+    assert either_or.correct is False
+    assert either_or.detail.startswith("partial/unsupported:")
+
+    possibly_gold = grade(
+        war_item,
+        "The conflict could be 1895, or possibly 1894.",
+    )
+    assert possibly_gold.correct is False
+    assert possibly_gold.detail.startswith("partial/unsupported:")
