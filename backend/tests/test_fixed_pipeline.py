@@ -193,8 +193,8 @@ def test_get_trace_by_id_and_404_for_unknown(api_client) -> None:
     assert missing.status_code == 404
 
 
-def test_run_plan_unimplemented_verify_step_returns_error() -> None:
-    """run_plan returns a 'not implemented' error for verify steps without crashing."""
+def test_run_plan_verify_without_answer_returns_error() -> None:
+    """run_plan returns a clean error for standalone verify steps with no candidate answer."""
     query = Query(text="Verify this claim.")
     plan = Plan(
         query_id=query.query_id,
@@ -213,7 +213,7 @@ def test_run_plan_unimplemented_verify_step_returns_error() -> None:
     results = run_plan(plan, query)
     assert len(results) == 1
     assert results[0].output == ""
-    assert results[0].error == "step type not implemented yet"
+    assert results[0].error == "no generated answer to verify"
 
 
 def test_trace_totals_match_step_sums(api_client, monkeypatch: pytest.MonkeyPatch) -> None:

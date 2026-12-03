@@ -21,6 +21,8 @@ htmlcov/
 *.sqlite
 *.sqlite3
 data/raw/
+data/llm_cache/
+backend/eval/results/
 data/*.db
 data/*.sqlite
 data/*.sqlite3

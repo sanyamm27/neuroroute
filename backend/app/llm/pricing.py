@@ -24,17 +24,24 @@ def load_price_table(path: Path = _PRICING_FILE) -> dict[str, dict[str, float]]:
     }
 
 
+def is_placeholder_pricing(
+    price_table: Optional[dict[str, dict[str, float]]] = None,
+) -> bool:
+    """Return True if all configured roles in the price table have 0.0 rates."""
+    table = price_table if price_table is not None else load_price_table()
+    return all(
+        rates["input_per_1m_tokens"] == 0.0 and rates["output_per_1m_tokens"] == 0.0
+        for rates in table.values()
+    )
+
+
 def _warn_if_placeholder(table: dict[str, dict[str, float]]) -> None:
     """Emit a one-time warning when the default price table contains only placeholder zeros."""
     global _placeholder_warned
     if _placeholder_warned:
         return
 
-    all_zero = all(
-        rates["input_per_1m_tokens"] == 0.0 and rates["output_per_1m_tokens"] == 0.0
-        for rates in table.values()
-    )
-    if all_zero:
+    if is_placeholder_pricing(table):
         logger.warning(
             "Notional price table in pricing.json still contains placeholder zeros; "
             "cost metrics will be 0.0 until updated."

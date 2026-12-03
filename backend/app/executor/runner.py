@@ -5,11 +5,14 @@ import json
 import time
 from typing import Any, Callable, Optional
 
+from app.confidence.checker import assess_confidence
+from app.confidence.verifier import verify_answer
 from app.config import Settings, settings
+from app.escalation.controller import EscalationOutcome, run_escalation_loop
 from app.executor.prompts import build_grounded_prompt
 from app.llm.factory import get_client
 from app.retrieval.service import retrieve as default_retrieve
-from app.schemas import Plan, Query, Step, StepResult
+from app.schemas import ConfidenceReport, Features, Plan, Query, Step, StepResult
 from app.tools.calculator import evaluate as evaluate_expression
 from app.tools.calculator import extract_expression
 
@@ -177,6 +180,11 @@ def _resolve_generate_inputs(
         elif dep_step.type == "tool" and dep_result.output:
             tool_results.append(dep_result.output)
 
+    if not passages and isinstance(step.params.get("passages"), list):
+        passages.extend(p for p in step.params["passages"] if isinstance(p, dict))
+    if not tool_results and isinstance(step.params.get("tool_results"), list):
+        tool_results.extend(str(t) for t in step.params["tool_results"] if str(t).strip())
+
     default_system, prompt = build_grounded_prompt(
         query.text,
         passages=passages,
@@ -231,6 +239,123 @@ def _run_generate_step(
     )
 
 
+def _collect_ancestor_ids(step: Step, step_by_id: dict[str, Step]) -> list[str]:
+    """Collect direct and transitive upstream step IDs preserving BFS order."""
+    visited: set[str] = set()
+    ordered: list[str] = []
+    queue = list(step.depends_on)
+    while queue:
+        dep_id = queue.pop(0)
+        if dep_id in visited:
+            continue
+        visited.add(dep_id)
+        ordered.append(dep_id)
+        dep_step = step_by_id.get(dep_id)
+        if dep_step is not None:
+            for parent_id in dep_step.depends_on:
+                if parent_id not in visited:
+                    queue.append(parent_id)
+    return ordered
+
+
+def _run_verify_step(
+    step: Step,
+    plan_id: str,
+    query: Query,
+    cfg: Settings,
+    step_by_id: dict[str, Step],
+    results_by_id: dict[str, StepResult],
+) -> StepResult:
+    """Execute a verify step by checking candidate output against upstream evidence."""
+    role = COMPONENT_ROLE_MAP.get(step.component)
+    if role is None:
+        return _zero_error_result(
+            step.step_id, plan_id, f"Unknown verifier component: {step.component!r}"
+        )
+
+    ancestor_ids = _collect_ancestor_ids(step, step_by_id)
+    candidate_answer: Optional[str] = (
+        str(step.params["answer"])
+        if step.params.get("answer") is not None
+        else None
+    )
+    passages: list[dict[str, Any]] = []
+    tool_results: list[str] = []
+
+    for dep_id in ancestor_ids:
+        dep_step = step_by_id.get(dep_id)
+        dep_result = results_by_id.get(dep_id)
+        if dep_step is None or dep_result is None or dep_result.error is not None:
+            continue
+        if dep_step.type == "generate" and candidate_answer is None:
+            candidate_answer = dep_result.output
+        elif dep_step.type == "retrieve" and dep_result.output:
+            try:
+                loaded = json.loads(dep_result.output)
+                if isinstance(loaded, list):
+                    passages.extend(p for p in loaded if isinstance(p, dict))
+            except json.JSONDecodeError:
+                pass
+        elif dep_step.type == "tool" and dep_result.output:
+            tool_results.append(dep_result.output)
+
+    if not passages and isinstance(step.params.get("passages"), list):
+        passages.extend(p for p in step.params["passages"] if isinstance(p, dict))
+    if not tool_results and isinstance(step.params.get("tool_results"), list):
+        tool_results.extend(str(t) for t in step.params["tool_results"] if str(t).strip())
+
+    if candidate_answer is None:
+        return _zero_error_result(
+            step.step_id, plan_id, "no generated answer to verify"
+        )
+
+    try:
+        client = get_client(role, cfg=cfg)
+    except ValueError as exc:
+        vr = verify_answer(
+            question=query.text,
+            answer=candidate_answer,
+            client=None,
+            passages=passages or None,
+            tool_results=tool_results or None,
+        )
+        return StepResult(
+            step_id=step.step_id,
+            plan_id=plan_id,
+            output=vr.model_dump_json(),
+            latency_ms=0.0,
+            input_tokens=0,
+            output_tokens=0,
+            cost=0.0,
+            error=str(exc),
+        )
+
+    max_tokens = int(step.params.get("max_tokens", 256))
+    temperature = float(step.params.get("temperature", DEFAULT_TEMPERATURE))
+    allow_without_evidence = bool(step.params.get("allow_without_evidence", False))
+
+    vr = verify_answer(
+        question=query.text,
+        answer=candidate_answer,
+        client=client,
+        passages=passages or None,
+        tool_results=tool_results or None,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        allow_without_evidence=allow_without_evidence,
+    )
+    return StepResult(
+        step_id=step.step_id,
+        plan_id=plan_id,
+        output=vr.model_dump_json(),
+        latency_ms=vr.latency_ms,
+        input_tokens=vr.input_tokens,
+        output_tokens=vr.output_tokens,
+        cost=vr.cost,
+        error=vr.error,
+    )
+
+
 def run_plan(
     plan: Plan,
     query: Query,
@@ -269,6 +394,10 @@ def run_plan(
             )
         elif step.type == "tool":
             step_result = _run_tool_step(step, plan.plan_id, query)
+        elif step.type == "verify":
+            step_result = _run_verify_step(
+                step, plan.plan_id, query, active_cfg, step_by_id, results_by_id
+            )
         else:
             step_result = _zero_error_result(
                 step.step_id, plan.plan_id, "step type not implemented yet"
@@ -289,3 +418,70 @@ def run_plan(
         results.append(step_result)
 
     return results
+
+
+def execute_verify_step(
+    step: Step,
+    plan: Plan,
+    query: Query,
+    step_results: list[StepResult],
+    cfg: Optional[Settings] = None,
+) -> StepResult:
+    """Execute an additional verify step against already-completed plan StepResults."""
+    active_cfg = cfg if cfg is not None else settings
+    step_by_id = {s.step_id: s for s in plan.steps}
+    step_by_id[step.step_id] = step
+    results_by_id = {r.step_id: r for r in step_results if r.plan_id == plan.plan_id}
+    return _run_verify_step(
+        step, plan.plan_id, query, active_cfg, step_by_id, results_by_id
+    )
+
+
+def run_plan_with_confidence(
+    plan: Plan,
+    query: Query,
+    cfg: Optional[Settings] = None,
+    retriever: Optional[Callable[..., Any]] = None,
+    features: Optional[Features] = None,
+) -> tuple[list[StepResult], ConfidenceReport]:
+    """Run plan steps and return both StepResults and an explainable ConfidenceReport."""
+    step_results = run_plan(plan, query, cfg=cfg, retriever=retriever)
+    report = assess_confidence(
+        query=query,
+        plan=plan,
+        step_results=step_results,
+        features=features,
+    )
+    return step_results, report
+
+
+def run_plan_with_escalation(
+    plan: Plan,
+    query: Query,
+    cfg: Optional[Settings] = None,
+    retriever: Optional[Callable[..., Any]] = None,
+    features: Optional[Features] = None,
+    routing_overhead_ms: float = 0.0,
+    cost_available: Optional[bool] = None,
+) -> EscalationOutcome:
+    """Execute a plan, score confidence, and run bounded budget-aware escalation."""
+    active_cfg = cfg if cfg is not None else settings
+    initial_results = run_plan(plan, query, cfg=active_cfg, retriever=retriever)
+    initial_confidence = assess_confidence(
+        query=query,
+        plan=plan,
+        step_results=initial_results,
+        features=features,
+    )
+    return run_escalation_loop(
+        query=query,
+        initial_plan=plan,
+        initial_results=initial_results,
+        initial_confidence=initial_confidence,
+        execute_plan_fn=run_plan,
+        features=features,
+        cfg=active_cfg,
+        retriever=retriever,
+        routing_overhead_ms=routing_overhead_ms,
+        cost_available=cost_available,
+    )

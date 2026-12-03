@@ -45,6 +45,15 @@ class Settings(BaseModel):
 
     llm_mock: bool
     llm_timeout_s: float
+    llm_max_retries: int
+    llm_initial_backoff_s: float
+    llm_max_backoff_s: float
+    llm_cache_enabled: bool
+    llm_cache_dir: Path
+    auto_verify: bool
+    escalation_enabled: bool
+    max_escalations: int
+    strict_cost_budget: bool
 
     llm_small_base_url: str
     llm_small_api_key: str
@@ -83,6 +92,15 @@ def load_settings() -> Settings:
         default_max_cost=float(os.getenv("DEFAULT_MAX_COST", "0.10")),
         llm_mock=_parse_bool(os.getenv("LLM_MOCK", "true")),
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "30")),
+        llm_max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
+        llm_initial_backoff_s=float(os.getenv("LLM_INITIAL_BACKOFF_S", "0.5")),
+        llm_max_backoff_s=float(os.getenv("LLM_MAX_BACKOFF_S", "8.0")),
+        llm_cache_enabled=_parse_bool(os.getenv("LLM_CACHE_ENABLED", "false")),
+        llm_cache_dir=_resolve_repo_path(os.getenv("LLM_CACHE_DIR", "data/llm_cache")),
+        auto_verify=_parse_bool(os.getenv("AUTO_VERIFY", "false")),
+        escalation_enabled=_parse_bool(os.getenv("ESCALATION_ENABLED", "true")),
+        max_escalations=int(os.getenv("MAX_ESCALATIONS", "2")),
+        strict_cost_budget=_parse_bool(os.getenv("STRICT_COST_BUDGET", "false")),
         llm_small_base_url=os.getenv("LLM_SMALL_BASE_URL", ""),
         llm_small_api_key=os.getenv("LLM_SMALL_API_KEY", ""),
         llm_small_model=os.getenv("LLM_SMALL_MODEL", ""),

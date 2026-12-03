@@ -12,8 +12,9 @@
 | Task 8 | Implement complexity `estimator` | Solo Dev / Antigravity | done |
 | Task 9 | Implement rules-based `router`, retrieval probe, and `neuroroute_rules` pipeline | Solo Dev / Antigravity | done |
 | Task 10 | Build benchmark dataset, grading module, and deterministic stratified splits | Solo Dev / Antigravity | done |
-| Task 11 | Implement benchmark runner and LLM client hardening (retries, backoff, response cache) | TBD | todo |
-| Task 12 | Implement `confidence` checker and verifier step | TBD | todo |
-| Task 13 | Implement `escalation` controller | TBD | todo |
-| Task 14 | Run baselines vs NeuroRoute on benchmark and train learned router | TBD | todo |
+| Task 11 | Implement benchmark runner and LLM client hardening (retries, backoff, response cache) | Solo Dev / Antigravity | done |
+| Task 12 | Implement `confidence` checker and verifier step | Solo Dev / Antigravity | done |
+| Task 13 | Implement `escalation` controller | Solo Dev / Antigravity | done |
+| Task 14 | Run baselines vs NeuroRoute on benchmark and train learned router | Solo Dev / Antigravity | in_progress |
 | Task 15 | Build frontend Playground, Compare mode, Dashboard, and Trace viewer | TBD | todo |
+| Task 16A | Capability-aware escalation (skip same-model pseudo-upgrades) | Solo Dev / Antigravity | done |

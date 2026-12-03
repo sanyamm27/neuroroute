@@ -5,13 +5,15 @@ import json
 import time
 from typing import Any, Callable, Optional
 
+from app.confidence.checker import assess_confidence
 from app.config import Settings, settings
+from app.escalation.controller import run_escalation_loop
 from app.estimator.features import estimate_timed
-from app.executor.runner import run_plan
+from app.executor.runner import execute_verify_step, run_plan
 from app.retrieval.service import retrieve as default_retrieve
 from app.router.fixed import FIXED_PIPELINES, build_fixed_plan
 from app.router.rules import build_adaptive_plan, build_probe_plan, needs_probe
-from app.schemas import Plan, Query, RetrievalResult, StepResult, Trace
+from app.schemas import ConfidenceReport, Features, Plan, Query, RetrievalResult, Step, StepResult, Trace
 from app.telemetry.store import save_trace
 
 AVAILABLE_PIPELINES: tuple[str, ...] = tuple(FIXED_PIPELINES.keys()) + (
@@ -80,6 +82,79 @@ def _parse_probe_score(probe_results: list[StepResult]) -> Optional[float]:
     return float(passages[0]["score"])
 
 
+def _has_external_evidence(plan: Plan, step_results: list[StepResult]) -> bool:
+    """Return True if completed retrieve passages or tool results exist for verification."""
+    step_types = {step.step_id: step.type for step in plan.steps}
+    for result in step_results:
+        if result.plan_id != plan.plan_id or result.error is not None:
+            continue
+        stype = step_types.get(result.step_id)
+        if stype == "tool" and result.output.strip():
+            return True
+        if stype == "retrieve" and result.output.strip():
+            try:
+                loaded = json.loads(result.output)
+                if isinstance(loaded, list) and len(loaded) > 0:
+                    return True
+            except json.JSONDecodeError:
+                pass
+    return False
+
+
+def _finalize_plan_confidence(
+    query: Query,
+    plan: Plan,
+    step_results: list[StepResult],
+    final_answer: str,
+    cfg: Settings,
+    features: Optional[Features] = None,
+) -> tuple[ConfidenceReport, Optional[StepResult]]:
+    """Optionally verify evidence-backed answers (without altering answer) and score confidence."""
+    extra_verify_result: Optional[StepResult] = None
+    has_verify_step = any(step.type == "verify" for step in plan.steps)
+
+    if (
+        cfg.auto_verify
+        and not has_verify_step
+        and final_answer.strip()
+        and _has_external_evidence(plan, step_results)
+    ):
+        step_types = {step.step_id: step.type for step in plan.steps}
+        last_gen_id = next(
+            (
+                r.step_id
+                for r in reversed(step_results)
+                if r.plan_id == plan.plan_id
+                and step_types.get(r.step_id) == "generate"
+                and r.error is None
+            ),
+            None,
+        )
+        if last_gen_id is not None:
+            verify_step_id = f"step-{len(plan.steps) + 1}-verify"
+            verify_step = Step(
+                step_id=verify_step_id,
+                type="verify",
+                component="verifier_llm",
+                depends_on=[last_gen_id],
+                params={},
+            )
+            plan.steps.append(verify_step)
+            extra_verify_result = execute_verify_step(
+                verify_step, plan, query, step_results, cfg=cfg
+            )
+            step_results.append(extra_verify_result)
+
+    report = assess_confidence(
+        query=query,
+        plan=plan,
+        step_results=step_results,
+        final_answer=final_answer,
+        features=features,
+    )
+    return report, extra_verify_result
+
+
 def _handle_neuroroute_rules(
     query: Query,
     cfg: Settings,
@@ -138,15 +213,51 @@ def _handle_neuroroute_rules(
     )
     all_results.extend(final_results)
 
+    final_answer = _extract_final_answer(final_plan, final_results)
+    if cfg.escalation_enabled and cfg.max_escalations > 0:
+        initial_report = assess_confidence(
+            query=query,
+            plan=final_plan,
+            step_results=final_results,
+            final_answer=final_answer,
+            features=features,
+        )
+        prior_probe = all_results[: len(all_results) - len(final_results)]
+        outcome = run_escalation_loop(
+            query=query,
+            initial_plan=final_plan,
+            initial_results=final_results,
+            initial_confidence=initial_report,
+            execute_plan_fn=run_plan,
+            features=features,
+            cfg=cfg,
+            retriever=request_retriever,
+            routing_overhead_ms=est_ms + router_ms,
+            prior_results=prior_probe,
+        )
+        plans = ([plans[0]] if probe_plan is not None else []) + outcome.plans
+        all_results = outcome.step_results
+        confidence_reports = outcome.confidence_reports
+        final_answer = outcome.final_answer
+        final_confidence = outcome.final_confidence
+    else:
+        confidence_report, extra_verify = _finalize_plan_confidence(
+            query, final_plan, final_results, final_answer, cfg, features=features
+        )
+        if extra_verify is not None:
+            all_results.append(extra_verify)
+        confidence_reports = [confidence_report]
+        final_confidence = confidence_report.score
+
     trace = Trace(
         pipeline_name="neuroroute_rules",
         query=query,
         features=features,
         plans=plans,
         step_results=all_results,
-        confidence_reports=[],
-        final_answer=_extract_final_answer(final_plan, final_results),
-        final_confidence=None,
+        confidence_reports=confidence_reports,
+        final_answer=final_answer,
+        final_confidence=final_confidence,
         routing_overhead_ms=est_ms + router_ms,
     )
     trace.recompute_totals()
@@ -171,6 +282,9 @@ def handle_query(
     plan = build_fixed_plan(pipeline_name, query, cfg=active)
     step_results = run_plan(plan, query, cfg=active, retriever=retriever)
     final_answer = _extract_final_answer(plan, step_results)
+    confidence_report, _ = _finalize_plan_confidence(
+        query, plan, step_results, final_answer, active, features=None
+    )
 
     trace = Trace(
         pipeline_name=pipeline_name,
@@ -178,9 +292,9 @@ def handle_query(
         features=None,
         plans=[plan],
         step_results=step_results,
-        confidence_reports=[],
+        confidence_reports=[confidence_report],
         final_answer=final_answer,
-        final_confidence=None,
+        final_confidence=confidence_report.score,
     )
     trace.recompute_totals()
     save_trace(trace, db_path=active.db_path)

@@ -261,3 +261,113 @@ def test_generated_benchmark_satisfies_all_invariants() -> None:
         excluded = _get_excluded_squad_ids(_SQUAD_RAW)
         dg_qids = {it.meta["squad_question_id"] for it in by_cat["document_grounded"]}
         assert dg_qids.isdisjoint(excluded)
+
+
+def test_contains_any_accepts_exact_variants_and_relevant_elaboration() -> None:
+    """Exact gold variants and valid historical elaborations remain correct."""
+    suzuki_item = _make_contains_item(["David Suzuki,", "David Suzuki"])
+    assert grade(suzuki_item, "David Suzuki").correct is True
+    assert grade(suzuki_item, "The famous environmentalist is David Suzuki.").correct is True
+
+    judgment_item = _make_contains_item(["death and divine judgment"])
+    assert grade(judgment_item, "The story focuses on death and divine judgment.").correct is True
+
+    war_item = _make_contains_item(["1894"])
+    assert grade(war_item, "The First Sino-Japanese War occurred from 1894 to 1895.").correct is True
+    assert grade(war_item, "Unlike earlier skirmishes, the war began in 1894.").correct is True
+
+
+def test_contains_any_rejects_contradiction_and_negation() -> None:
+    """Gold mentions that are negated, excluded, or self-corrected must fail."""
+    war_item = _make_contains_item(["1894"])
+
+    negated = grade(war_item, "The war occurred in 1904, not 1894.")
+    assert negated.correct is False
+    assert negated.detail.startswith("contradicted:")
+
+    unlike = grade(war_item, "Unlike 1894, the treaty was signed in 1905.")
+    assert unlike.correct is False
+    assert unlike.detail.startswith("contradicted:")
+
+    corrected = grade(war_item, "Wait, actually it happened in 1904, even though 1894 is often cited.")
+    assert corrected.correct is False
+    assert corrected.detail.startswith("contradicted:")
+
+
+def test_contains_any_rejects_quoted_or_unrelated_mentions_only() -> None:
+    """Gold appearing solely inside quoted titles/examples does not earn credit."""
+    suzuki_item = _make_contains_item(["David Suzuki,", "David Suzuki"])
+    res = grade(suzuki_item, 'The trivia card only printed "David Suzuki" as an example.')
+    assert res.correct is False
+    assert res.detail.startswith("unrelated/quoted mention only:")
+
+
+def test_contains_any_rejects_abstention_brainstorming_and_dg0007_regression() -> None:
+    """Task 14C dg-0007 regression: abstention + multi-option list mentioning gold must fail."""
+    dg_0007 = BenchmarkItem(
+        id="dg-0007",
+        category="document_grounded",
+        question="What popular environmentalist is also a university alumni member?",
+        gold=["David Suzuki,", "David Suzuki"],
+        grading="contains_any",
+        source="squad_dev_v1.1",
+        split="tuning",
+    )
+    dg_0007_ollama_answer = (
+        "I'm not aware of a specific popular environmentalist who is also a university alumni member. "
+        "However, some notable environmentalists who have attended university include:\n\n"
+        "* Al Gore (attended Harvard University)\n"
+        "* Jane Goodall (attended Cambridge University)\n"
+        "* David Suzuki (attended University of British Columbia)"
+    )
+    res = grade(dg_0007, dg_0007_ollama_answer)
+    assert res.correct is False
+    assert res.detail.startswith("partial/unsupported:")
+
+    abstain_item = _make_contains_item(["David Suzuki"])
+    abstain_res = grade(abstain_item, "I couldn't find whether David Suzuki attended that university.")
+    assert abstain_res.correct is False
+    assert abstain_res.detail.startswith("partial/unsupported:")
+
+
+def test_contains_any_rejects_hedged_multi_option_guessing_but_allows_plural_lists() -> None:
+    """Shotgun hedging fails singular questions, while explicit plural questions allow bullets."""
+    item = _make_contains_item(["David Suzuki"])
+    hedged = grade(item, "It might be Al Gore, Jane Goodall, or David Suzuki.")
+    assert hedged.correct is False
+    assert hedged.detail.startswith("partial/unsupported:")
+
+    shotgun_bullets = grade(
+        item,
+        "Possible answers:\n- Al Gore\n- David Suzuki\n- Rachel Carson",
+    )
+    assert shotgun_bullets.correct is False
+    assert shotgun_bullets.detail.startswith("partial/unsupported:")
+
+    plural_item = BenchmarkItem(
+        id="ev-plural",
+        category="everyday",
+        question="Name three primary colors in additive RGB lighting.",
+        gold=["red"],
+        grading="contains_any",
+        source="handwritten",
+        split="tuning",
+    )
+    plural_res = grade(plural_item, "The three primary colors are:\n- Red\n- Green\n- Blue")
+    assert plural_res.correct is True
+
+
+def test_contains_any_rejects_incorrect_or_empty_and_documents_short_gold_limit() -> None:
+    """Wrong/empty answers fail; uncontradicted unhedged extra prose remains a documented data limit."""
+    item = _make_contains_item(["David Suzuki"])
+    assert grade(item, "").correct is False
+    assert grade(item, "John Muir").correct is False
+    assert grade(item, "The answer is John Muir.").correct is False
+
+    # Short-gold schema limitation: benchmark items do not include verification passages,
+    # so uncontradicted/unhedged additional prose alongside the gold string still passes.
+    extra_prose = grade(
+        item,
+        "David Suzuki hosted the program and later won three Academy Awards for best actor.",
+    )
+    assert extra_prose.correct is True

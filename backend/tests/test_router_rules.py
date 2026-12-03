@@ -138,6 +138,7 @@ def test_high_probe_score_reuses_retriever_once_with_zero_second_latency(
     cfg = load_settings()
     cfg.db_path = db_path
     cfg.llm_mock = True
+    cfg.max_escalations = 0
 
     high_score = min(1.0, PROBE_SCORE_THRESHOLD + 0.25)
     fake_retriever, calls = _make_fake_retriever(score=high_score, latency_ms=14.0)
