@@ -1,6 +1,14 @@
 {
   "runs": [
     {
+      "run_tag": "test_final_v1",
+      "label": "Held-out test split (final evaluation)",
+      "split": "test",
+      "execution_mode": "live",
+      "date": "2026-12-04T19:04:09.215119+00:00",
+      "file": "run_test_final_v1.json"
+    },
+    {
       "run_tag": "tuning_v3",
       "label": "Tuning split (development)",
       "split": "tuning",
