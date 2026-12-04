@@ -18,3 +18,5 @@
 | Task 14 | Run baselines vs NeuroRoute on benchmark and train learned router | Solo Dev / Antigravity | in_progress |
 | Task 15 | Build frontend Playground, Compare mode, Dashboard, and Trace viewer | TBD | todo |
 | Task 16A | Capability-aware escalation (skip same-model pseudo-upgrades) | Solo Dev / Antigravity | done |
+| Task 16A.13 | Full read-only failure analysis of 85-item `tuning_v2` benchmark | Solo Dev / Antigravity | done |
+| Task 18A | Fix confirmed grader false negatives, add `regrade_run.py`, re-grade `tuning_v2` identically, and freeze grader | Solo Dev / Antigravity | done |

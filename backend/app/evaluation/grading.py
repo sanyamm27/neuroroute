@@ -19,10 +19,49 @@ _NUMBER_TOKEN_RE = re.compile(
 )
 _DOUBLE_QUOTED_RE = re.compile(r'["“][^"\n”]*["”]')
 _SINGLE_QUOTED_RE = re.compile(r"(?<!\w)'[^'\n]+'(?!\w)")
-_CLAUSE_SPLIT_RE = re.compile(r"[.!?\n;]+")
+_ANY_QUOTED_SPAN_RE = re.compile(r'["“][^"\n”]*["”]|(?<!\w)\'[^\'\n]+\'(?!\w)')
+# Split sentences/clauses on punctuation, but keep decimal points before digits intact (e.g. "2.4%").
+_CLAUSE_SPLIT_RE = re.compile(r"(?:\.(?!\d)|[!?;\n])+")
 _BULLET_LINE_RE = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+\S", re.MULTILINE)
 _PLURAL_QUESTION_RE = re.compile(
-    r"\b(?:list|name\s+(?:two|three|several|\d+)|which\s+ones|what\s+are)\b",
+    r"\b(?:list|name\s+(?:two|three|several|\d+)|which\s+ones|what\s+are)\b|"
+    r"\b(?:a|an|one)\s+(?:synonym|antonym|example|alternative|variant)\b",
+    re.IGNORECASE,
+)
+_GUESSING_LIST_RE = re.compile(
+    r"\b(?:possible\s+answers?|candidates?|guesses?|options\s+might)\b",
+    re.IGNORECASE,
+)
+_QUOTE_META_ABSENCE_RE = re.compile(
+    r"\b(?:couldn't\s+find|could\s+not\s+find|cannot\s+find|can't\s+find|"
+    r"no\s+information|not\s+aware|don't\s+have|do\s+not\s+have|nothing\s+about)\b",
+    re.IGNORECASE,
+)
+_QUOTE_COUNTER_CLAIM_RE = re.compile(
+    r"\b(?:contrary\s+to|instead\s+of|rather\s+than|unlike|other\s+than|except|"
+    r"wrongly|falsely|mistakenly|incorrectly|disputed|claims?|alleged|alleges)\b",
+    re.IGNORECASE,
+)
+_QUOTE_NON_ASSERTIVE_PREFIX_RE = re.compile(
+    r"\b(?:for\s+example|such\s+as|e\.g\.|trivia|card|footnote|placeholder|"
+    r"printed|prints|print|typed|displayed|displays|only\s+mentioned|asks?\s+about|"
+    r"searching?\s+for|cited|cites|quoted|quotes)\b",
+    re.IGNORECASE,
+)
+_QUOTE_NON_ASSERTIVE_SUFFIX_RE = re.compile(
+    r"\b(?:as\s+an?\s+example|as\s+(?:a\s+)?(?:sample|placeholder|hint|option|test|label)|"
+    r"in\s+(?:quotes|quotation\s+marks|italics)|on\s+(?:the\s+)?(?:card|label)|"
+    r"is\s+(?:not|false|incorrect|wrong)|are\s+(?:not|false|incorrect|wrong)|"
+    r"was\s+(?:not|false|incorrect|wrong))\b",
+    re.IGNORECASE,
+)
+_QUOTE_LEXICAL_CUE_RE = re.compile(
+    r"\b(?:word|phrase|term|string|label|example|title)\b",
+    re.IGNORECASE,
+)
+_QUOTE_ASSERTIVE_PREDICATE_RE = re.compile(
+    r"\b(?:is|are|was|were|means|mean|called|named|termed|titled|"
+    r"known\s+as|referred\s+to\s+as|defined\s+as|classified\s+as)\s*$",
     re.IGNORECASE,
 )
 _HEDGE_ALT_RE = re.compile(
@@ -86,10 +125,53 @@ def extract_numbers(text: str) -> list[float]:
     return values
 
 
+def _should_strip_quoted_span(text: str, start: int, end: int, inner: str) -> bool:
+    """Return True when a quoted span is quoted material/example/counter-claim, not an assertion."""
+    if len(inner.split()) > 5 or re.search(r"[.!?;:\n]", inner):
+        return True
+
+    clause_start = 0
+    for sep in _CLAUSE_SPLIT_RE.finditer(text, 0, start):
+        clause_start = sep.end()
+    next_sep = _CLAUSE_SPLIT_RE.search(text, end)
+    clause_end = next_sep.start() if next_sep is not None else len(text)
+
+    prefix = text[clause_start:start]
+    suffix = text[end:clause_end]
+    clause = text[clause_start:clause_end]
+
+    if (
+        _QUOTE_META_ABSENCE_RE.search(prefix)
+        or _QUOTE_COUNTER_CLAIM_RE.search(prefix)
+        or _CORRECTION_RE.search(clause)
+        or _QUOTE_NON_ASSERTIVE_PREFIX_RE.search(prefix)
+        or _QUOTE_NON_ASSERTIVE_SUFFIX_RE.search(suffix)
+    ):
+        return True
+
+    # Strip immediate negation before the quote (e.g., "not 'Paris'").
+    if re.search(rf"\b{_NEG_PREFIX}\b(?:\s+[\w']+){{0,3}}\s*$", prefix, re.IGNORECASE):
+        return True
+
+    # Lexical nouns ("word 'mouse'") strip unless followed by an assertive copula/naming cue ("is 'mice'").
+    if _QUOTE_LEXICAL_CUE_RE.search(prefix) and not _QUOTE_ASSERTIVE_PREDICATE_RE.search(prefix):
+        return True
+
+    return False
+
+
 def _strip_quoted_spans(text: str) -> str:
-    """Remove quoted spans while preserving apostrophes inside contractions/possessives."""
-    cleaned = _DOUBLE_QUOTED_RE.sub(" ", text.replace("\u2019", "'").replace("\u2018", "'"))
-    return _SINGLE_QUOTED_RE.sub(" ", cleaned)
+    """Strip non-asserted quoted spans while keeping short asserted quoted terms."""
+    normalized = text.replace("\u2019", "'").replace("\u2018", "'")
+
+    def _replace(match: re.Match[str]) -> str:
+        raw_span = match.group(0)
+        inner = raw_span[1:-1]
+        if _should_strip_quoted_span(normalized, match.start(), match.end(), inner):
+            return " "
+        return inner
+
+    return _ANY_QUOTED_SPAN_RE.sub(_replace, normalized)
 
 
 def _clause_negates_gold(clause: str, norm_gold: str) -> bool:
@@ -202,8 +284,9 @@ def _grade_contains_any(item: BenchmarkItem, answer: str) -> GradeResult:
 
     bullet_count = len(_BULLET_LINE_RE.findall(unquoted_answer))
     is_plural_q = bool(_PLURAL_QUESTION_RE.search(item.question))
+    has_guessing_list = bool(_GUESSING_LIST_RE.search(unquoted_answer))
     all_pos_hedged = all(_clause_hedges_gold(c, norm_gold) for c in pos_clauses)
-    if (bullet_count >= 2 and not is_plural_q) or all_pos_hedged:
+    if (bullet_count >= 2 and (not is_plural_q or has_guessing_list)) or all_pos_hedged:
         return GradeResult(
             correct=False,
             detail=f"partial/unsupported: hedged or multi-option list containing {gold_str!r}",

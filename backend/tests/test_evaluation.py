@@ -424,3 +424,197 @@ def test_contains_any_allows_uncertain_secondary_elaboration_but_rejects_hedged_
     )
     assert possibly_gold.correct is False
     assert possibly_gold.detail.startswith("partial/unsupported:")
+
+
+def test_task_18a_decimal_clause_splitting_preserves_decimals_and_rejects_negation() -> None:
+    """Task 18A: decimals like '2.4%' are not split across clauses while negation still fails."""
+    dg_0009 = BenchmarkItem(
+        id="dg-0009",
+        category="document_grounded",
+        question="How many Kenyans are non-religious?",
+        gold=["2.4%"],
+        grading="contains_any",
+        source="squad_dev_v1.1",
+        split="tuning",
+    )
+    valid = grade(dg_0009, "According to the provided context, 2.4% of Kenyans are non-religious.")
+    assert valid.correct is True
+
+    # Sentence-ending period after numbers must still split clauses; negated decimal still fails.
+    negated = grade(dg_0009, "The share was 3.1%. It was not 2.4%.")
+    assert negated.correct is False
+    assert negated.detail.startswith("contradicted:")
+
+
+def test_task_18a_quoted_asserted_terms_pass_while_material_and_counterclaims_fail() -> None:
+    """Task 18A: asserted quoted terms pass; quoted examples, counter-claims, and abstentions fail."""
+    dg_0018 = BenchmarkItem(
+        id="dg-0018",
+        category="document_grounded",
+        question="What is the name of matters outside the legislative ability of the Scottish Parliament?",
+        gold=["Reserved", "Reserved matters"],
+        grading="contains_any",
+        source="squad_dev_v1.1",
+        split="tuning",
+    )
+    assert (
+        grade(
+            dg_0018,
+            'According to the provided context, these matters are referred to as "reserved matters".',
+        ).correct
+        is True
+    )
+
+    dg_0040 = BenchmarkItem(
+        id="dg-0040",
+        category="document_grounded",
+        question="What attribute of humans interfered with nature's ruthlessness in Tesla's opinion?",
+        gold=["pity"],
+        grading="contains_any",
+        source="squad_dev_v1.1",
+        split="tuning",
+    )
+    assert (
+        grade(
+            dg_0040,
+            'According to the context, it was humans\' "pity" that interfered with the natural "ruthless workings of nature" in Tesla\'s opinion.',
+        ).correct
+        is True
+    )
+
+    ev_0029 = _make_contains_item(["mice"])
+    ev_0029 = ev_0029.model_copy(
+        update={
+            "id": "ev-0029",
+            "question": "What is the plural form of the English word 'mouse' (the animal)?",
+        }
+    )
+    assert (
+        grade(
+            ev_0029,
+            "The plural form of the English word 'mouse' (the animal) is 'mice'.",
+        ).correct
+        is True
+    )
+
+    # Counter-claims, quoted material/examples, hedged quotes, and abstentions must still fail.
+    counter_claim = grade(
+        _make_contains_item(["Reserved matters"]),
+        'People wrongly claim "Reserved matters" applies here, rather than devolved powers.',
+    )
+    assert counter_claim.correct is False
+
+    contradiction = grade(
+        ev_0029,
+        "The plural form is not 'mice', rather it is regular.",
+    )
+    assert contradiction.correct is False
+
+    hedged_quote = grade(ev_0029, "It might be 'mice'.")
+    assert hedged_quote.correct is False
+
+    long_excerpt = grade(
+        _make_contains_item(["David Suzuki"]),
+        'The passage merely quotes a footnote: "David Suzuki spoke at an unrelated ceremony in Vancouver last spring."',
+    )
+    assert long_excerpt.correct is False
+
+    abstention_quote = grade(
+        _make_contains_item(["Orientalism"]),
+        'I couldn\'t find any information on a book specifically about the "others." However, Edward Said\'s book "Orientalism" is famous.',
+    )
+    assert abstention_quote.correct is False
+
+
+def test_task_18a_singular_variant_list_passes_while_hedges_and_guessing_lists_fail() -> None:
+    """Task 18A: valid multi-synonym lists pass; hedged/guessing lists and abstentions still fail."""
+    ev_0028 = BenchmarkItem(
+        id="ev-0028",
+        category="everyday",
+        question="What is a synonym for the word 'happy'?",
+        gold=["joyful", "glad", "cheerful", "pleased", "content", "delighted"],
+        grading="contains_any",
+        source="handwritten",
+        split="tuning",
+    )
+    synonym_list = (
+        'Some synonyms for the word "happy" include:\n\n'
+        "* Joyful\n* Jubilant\n* Elated\n* Euphoric\n* Cheerful\n\n"
+        "Choose the one that best fits the context."
+    )
+    assert grade(ev_0028, synonym_list).correct is True
+
+    # Protections remain strict against hedging, guessing lists, abstention, and contradiction.
+    assert grade(ev_0028, "It might be joyful or possibly cheerful.").correct is False
+    assert (
+        grade(ev_0028, "Possible answers:\n- Joyful\n- Cheerful").correct is False
+    )
+    assert (
+        grade(
+            ev_0028,
+            "I couldn't find any synonyms in the context, though joyful might fit.",
+        ).correct
+        is False
+    )
+    assert (
+        grade(
+            ev_0028,
+            "Synonyms include:\n- Joyful\nWait, actually joyful is not a synonym.",
+        ).correct
+        is False
+    )
+
+
+def test_regrade_run_regrades_identically_and_refuses_overwrite(tmp_path: Path) -> None:
+    """regrade_run writes new verdict comparisons across pipelines and refuses overwrite."""
+    from scripts.regrade_run import regrade_run
+
+    raw_rows = [
+        {
+            "item_id": "dg-0009",
+            "category": "document_grounded",
+            "subtype": None,
+            "pipeline_name": "fixed_rag",
+            "split": "tuning",
+            "generated_answer": "According to the provided context, 2.4% of Kenyans are non-religious.",
+            "grading_kind": "contains_any",
+            "correctness": False,
+            "grading_detail": "contradicted: '2.4%' is negated or excluded",
+            "latency_ms": 100.0,
+            "cost": None,
+            "cost_status": "unavailable_placeholder_pricing",
+            "error": None,
+        },
+        {
+            "item_id": "ev-0029",
+            "category": "everyday",
+            "subtype": None,
+            "pipeline_name": "always_small",
+            "split": "tuning",
+            "generated_answer": "The plural form of the English word 'mouse' (the animal) is 'mice'.",
+            "grading_kind": "contains_any",
+            "correctness": False,
+            "grading_detail": "unrelated/quoted mention only: 'mice'",
+            "latency_ms": 50.0,
+            "cost": None,
+            "cost_status": "unavailable_placeholder_pricing",
+            "error": None,
+        },
+    ]
+    src_dir = tmp_path / "src_run"
+    src_dir.mkdir()
+    raw_file = src_dir / "raw_results_tuning_demo.json"
+    original_text = json.dumps(raw_rows, indent=2)
+    raw_file.write_text(original_text, encoding="utf-8")
+
+    out_dir = tmp_path / "regraded_demo"
+    res = regrade_run(input_path=src_dir, output_dir=out_dir)
+
+    assert raw_file.read_text(encoding="utf-8") == original_text
+    assert res["summary_payload"]["changed_count"] == 2
+    assert (out_dir / "regrade_summary.json").exists()
+    assert (out_dir / "changed_items.json").exists()
+    assert (out_dir / "regraded_raw_results.csv").exists()
+
+    with pytest.raises(FileExistsError):
+        regrade_run(input_path=src_dir, output_dir=out_dir)
