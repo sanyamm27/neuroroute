@@ -1,3 +1,168 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Accessible keyboard focus indicator across dark and light modes */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+
+  .theme-light :focus-visible {
+    outline-color: #0284c7;
+  }
+}
+
+/*
+ * Light theme overrides when <html class="theme-light"> is active.
+ * Existing pages were authored with slate dark palette utilities; mapping those
+ * surface, border, and text tokens keeps contrast accessible across all views.
+ */
+.theme-light {
+  color-scheme: light;
+}
+
+.theme-light body,
+.theme-light .bg-slate-950 {
+  background-color: #f8fafc !important;
+}
+
+.theme-light .bg-slate-950\/90,
+.theme-light .bg-slate-950\/70,
+.theme-light .bg-slate-950\/60,
+.theme-light .bg-slate-950\/40 {
+  background-color: rgba(241, 245, 249, 0.94) !important;
+}
+
+.theme-light .bg-slate-900,
+.theme-light .bg-slate-900\/90,
+.theme-light .bg-slate-900\/80,
+.theme-light .bg-slate-900\/70,
+.theme-light .bg-slate-900\/60,
+.theme-light .bg-slate-900\/50 {
+  background-color: #ffffff !important;
+}
+
+.theme-light .bg-slate-800,
+.theme-light .bg-slate-800\/80,
+.theme-light .bg-slate-800\/60,
+.theme-light .bg-slate-800\/40 {
+  background-color: #f1f5f9 !important;
+}
+
+.theme-light .border-slate-800,
+.theme-light .border-slate-800\/80,
+.theme-light .border-slate-800\/60,
+.theme-light .border-slate-700,
+.theme-light .border-slate-600 {
+  border-color: #cbd5e1 !important;
+}
+
+.theme-light .text-white,
+.theme-light .text-slate-100,
+.theme-light .text-slate-200 {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-300 {
+  color: #334155 !important;
+}
+
+.theme-light .text-slate-400,
+.theme-light .text-slate-500 {
+  color: #475569 !important;
+}
+
+/* Accent text contrast tuning for white/light slate backgrounds */
+.theme-light .text-sky-100,
+.theme-light .text-sky-200,
+.theme-light .text-sky-300,
+.theme-light .text-sky-400 {
+  color: #0369a1 !important;
+}
+
+.theme-light .text-emerald-100,
+.theme-light .text-emerald-200,
+.theme-light .text-emerald-300,
+.theme-light .text-emerald-400 {
+  color: #047857 !important;
+}
+
+.theme-light .text-amber-100,
+.theme-light .text-amber-200,
+.theme-light .text-amber-200\/80,
+.theme-light .text-amber-200\/90,
+.theme-light .text-amber-300,
+.theme-light .text-amber-300\/80,
+.theme-light .text-amber-300\/90,
+.theme-light .text-amber-400 {
+  color: #92400e !important;
+}
+
+.theme-light .text-rose-100,
+.theme-light .text-rose-200,
+.theme-light .text-rose-300,
+.theme-light .text-rose-400 {
+  color: #be123c !important;
+}
+
+.theme-light .text-indigo-200,
+.theme-light .text-indigo-300 {
+  color: #4338ca !important;
+}
+
+.theme-light .bg-sky-500\/10,
+.theme-light .bg-sky-500\/15,
+.theme-light .bg-sky-950\/30,
+.theme-light .bg-sky-950\/40 {
+  background-color: #e0f2fe !important;
+}
+
+.theme-light .bg-indigo-950\/30,
+.theme-light .bg-indigo-500\/10,
+.theme-light .bg-indigo-500\/15 {
+  background-color: #e0e7ff !important;
+}
+
+.theme-light .bg-emerald-500\/10,
+.theme-light .bg-emerald-500\/15,
+.theme-light .bg-emerald-950\/30,
+.theme-light .bg-emerald-950\/60 {
+  background-color: #d1fae5 !important;
+}
+
+.theme-light .bg-amber-500\/10,
+.theme-light .bg-amber-500\/15,
+.theme-light .bg-amber-950\/20,
+.theme-light .bg-amber-950\/30,
+.theme-light .bg-amber-950\/40 {
+  background-color: #fef3c7 !important;
+}
+
+.theme-light .bg-rose-500\/10,
+.theme-light .bg-rose-500\/15,
+.theme-light .bg-rose-950\/30,
+.theme-light .bg-rose-950\/40,
+.theme-light .bg-rose-950\/50,
+.theme-light .bg-rose-950\/60,
+.theme-light .bg-rose-950\/90 {
+  background-color: #ffe4e6 !important;
+}
+
+/* Ensure solid primary buttons stay crisp with white text */
+.theme-light .bg-sky-500,
+.theme-light .bg-sky-600 {
+  color: #ffffff !important;
+}
+
+/* Keep Recharts axis labels and grid legible in light theme */
+.theme-light .recharts-cartesian-axis-tick-value tspan,
+.theme-light .recharts-legend-item-text {
+  fill: #334155 !important;
+  color: #334155 !important;
+}
+
+.theme-light .recharts-cartesian-grid line {
+  stroke: #cbd5e1 !important;
+}

@@ -1,0 +1,12 @@
+{
+  "runs": [
+    {
+      "run_tag": "tuning_v3",
+      "label": "Tuning split (development)",
+      "split": "tuning",
+      "execution_mode": "live",
+      "date": "2026-12-04T08:35:26.736715+00:00",
+      "file": "run_tuning_v3.json"
+    }
+  ]
+}

@@ -98,19 +98,20 @@ class OpenAICompatibleClient:
         data: dict[str, Any],
         prompt_text: str,
         latency_ms: float,
+        attempt_count: int = 1,
     ) -> LLMResponse:
         """Extract completion text, token usage, and notional cost from JSON payload."""
         choices = data.get("choices")
         if not isinstance(choices, list) or not choices:
             return self._error_response(
-                "Malformed LLM response: missing 'choices' list.",
+                f"Malformed LLM response after {attempt_count} attempt(s): missing 'choices' list.",
                 latency_ms=latency_ms,
             )
 
         message = choices[0].get("message") if isinstance(choices[0], dict) else None
         if not isinstance(message, dict):
             return self._error_response(
-                "Malformed LLM response: missing 'choices[0].message'.",
+                f"Malformed LLM response after {attempt_count} attempt(s): missing 'choices[0].message'.",
                 latency_ms=latency_ms,
             )
 
@@ -185,63 +186,87 @@ class OpenAICompatibleClient:
         prompt_text = f"{system}\n{prompt}" if system else prompt
 
         last_error = "Unknown LLM request failure."
-        last_latency_ms = 0.0
+        call_start = time.perf_counter()
         total_attempts = 1 + self.max_retries
+        # Propagate timeout_s explicitly as the HTTP read timeout so long local
+        # generations configured via LLM_TIMEOUT_S wait for the full server reply.
+        timeout_config = httpx.Timeout(self.timeout_s, read=self.timeout_s)
 
-        with httpx.Client(timeout=self.timeout_s, transport=self.transport) as client:
+        with httpx.Client(timeout=timeout_config, transport=self.transport) as client:
             for attempt in range(total_attempts):
-                start = time.perf_counter()
+                attempt_count = attempt + 1
                 try:
                     response = client.post(url, json=payload, headers=headers)
-                    last_latency_ms = (time.perf_counter() - start) * 1000.0
+                except httpx.ReadTimeout as exc:
+                    # Catch ReadTimeout before TimeoutException so read timeouts never
+                    # retry (retrying a hung generation multiplies wall-clock latency).
+                    total_latency_ms = (time.perf_counter() - call_start) * 1000.0
+                    last_error = (
+                        f"Request read timed out after {attempt_count} attempt(s): {exc}"
+                    )
+                    return self._error_response(last_error, latency_ms=total_latency_ms)
                 except httpx.TimeoutException as exc:
-                    last_latency_ms = (time.perf_counter() - start) * 1000.0
-                    last_error = f"Request timed out: {exc}"
+                    # Non-read timeouts (e.g., ConnectTimeout) are transient; retry.
+                    last_error = f"Request timed out after {attempt_count} attempt(s): {exc}"
                     if attempt < self.max_retries:
                         time.sleep(self._compute_backoff(attempt))
                         continue
-                    return self._error_response(last_error, latency_ms=last_latency_ms)
+                    total_latency_ms = (time.perf_counter() - call_start) * 1000.0
+                    return self._error_response(last_error, latency_ms=total_latency_ms)
                 except httpx.TransportError as exc:
-                    last_latency_ms = (time.perf_counter() - start) * 1000.0
-                    last_error = f"HTTP transport error: {exc}"
+                    # Connection and transport failures (e.g., ConnectError) still retry.
+                    last_error = f"HTTP transport error after {attempt_count} attempt(s): {exc}"
                     if attempt < self.max_retries:
                         time.sleep(self._compute_backoff(attempt))
                         continue
-                    return self._error_response(last_error, latency_ms=last_latency_ms)
+                    total_latency_ms = (time.perf_counter() - call_start) * 1000.0
+                    return self._error_response(last_error, latency_ms=total_latency_ms)
                 except httpx.HTTPError as exc:
-                    last_latency_ms = (time.perf_counter() - start) * 1000.0
+                    total_latency_ms = (time.perf_counter() - call_start) * 1000.0
                     return self._error_response(
-                        f"HTTP error: {exc}",
-                        latency_ms=last_latency_ms,
+                        f"HTTP error after {attempt_count} attempt(s): {exc}",
+                        latency_ms=total_latency_ms,
                     )
 
                 if (
                     response.status_code in _RETRYABLE_STATUS_CODES
                     or 500 <= response.status_code < 600
                 ):
-                    last_error = f"LLM endpoint returned HTTP {response.status_code}."
+                    last_error = (
+                        f"LLM endpoint returned HTTP {response.status_code} "
+                        f"after {attempt_count} attempt(s)."
+                    )
                     if attempt < self.max_retries:
                         time.sleep(self._compute_backoff(attempt))
                         continue
-                    return self._error_response(last_error, latency_ms=last_latency_ms)
+                    total_latency_ms = (time.perf_counter() - call_start) * 1000.0
+                    return self._error_response(last_error, latency_ms=total_latency_ms)
 
+                total_latency_ms = (time.perf_counter() - call_start) * 1000.0
                 if response.status_code >= 400:
                     return self._error_response(
-                        f"LLM endpoint returned HTTP {response.status_code}.",
-                        latency_ms=last_latency_ms,
+                        f"LLM endpoint returned HTTP {response.status_code} "
+                        f"after {attempt_count} attempt(s).",
+                        latency_ms=total_latency_ms,
                     )
 
                 try:
                     data = response.json()
                 except ValueError as exc:
                     return self._error_response(
-                        f"Invalid JSON from LLM endpoint: {exc}",
-                        latency_ms=last_latency_ms,
+                        f"Invalid JSON from LLM endpoint after {attempt_count} attempt(s): {exc}",
+                        latency_ms=total_latency_ms,
                     )
 
-                parsed = self._parse_response(data, prompt_text, last_latency_ms)
+                parsed = self._parse_response(
+                    data,
+                    prompt_text,
+                    total_latency_ms,
+                    attempt_count=attempt_count,
+                )
                 if cache_key is not None and self._cache is not None and parsed.error is None:
                     self._cache.put(cache_key, parsed)
                 return parsed
 
-        return self._error_response(last_error, latency_ms=last_latency_ms)
+        total_latency_ms = (time.perf_counter() - call_start) * 1000.0
+        return self._error_response(last_error, latency_ms=total_latency_ms)

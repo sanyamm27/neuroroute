@@ -23,12 +23,8 @@ def _budget_for_tier(tier: str) -> Budget:
 
 
 def needs_probe(features: Features) -> bool:
-    """Return True when a retrieval similarity probe should check document grounding."""
-    return (
-        features.predicted_tier != "high_risk"
-        and not features.needs_tool
-        and not features.needs_retrieval
-    )
+    """Return True for all non-tool queries so probe similarity decides retrieval."""
+    return not features.needs_tool
 
 
 def build_probe_plan(query: Query, top_k: Optional[int] = None) -> Plan:
@@ -81,10 +77,10 @@ def build_adaptive_plan(
         ]
         route_reason = "needs_tool: calculator + small_llm"
 
-    # Rule 2: High-risk query -> strong model (plus retrieval when needed).
-    # A verify step will be added here in a later task.
+    # Rule 2: High-risk query -> strong model (plus retrieval only when probe passes).
+    # Keep features.needs_retrieval strictly advisory in route_reason.
     elif features.predicted_tier == "high_risk":
-        if features.needs_retrieval:
+        if probe_score is not None and probe_score >= PROBE_SCORE_THRESHOLD:
             steps = [
                 Step(
                     step_id="step-1",
@@ -98,9 +94,13 @@ def build_adaptive_plan(
                     type="generate",
                     component="large_llm",
                     depends_on=["step-1"],
+                    params={"grounding": "soft"},
                 ),
             ]
-            route_reason = "high_risk with retrieval: retriever + large_llm"
+            route_reason = (
+                f"high_risk with retrieval (probe {probe_score:.4f} >= {PROBE_SCORE_THRESHOLD}, "
+                f"advisory_needs_retrieval={features.needs_retrieval}): retriever + large_llm"
+            )
         else:
             steps = [
                 Step(
@@ -110,12 +110,19 @@ def build_adaptive_plan(
                     depends_on=[],
                 )
             ]
-            route_reason = "high_risk: large_llm"
+            if probe_score is None:
+                route_reason = (
+                    f"high_risk (probe unavailable, advisory_needs_retrieval={features.needs_retrieval}): "
+                    f"large_llm"
+                )
+            else:
+                route_reason = (
+                    f"high_risk (probe {probe_score:.4f} < {PROBE_SCORE_THRESHOLD}, "
+                    f"advisory_needs_retrieval={features.needs_retrieval}): large_llm"
+                )
 
-    # Rule 3: Document-grounded via estimator flag or probe similarity hit.
-    elif features.needs_retrieval or (
-        probe_score is not None and probe_score >= PROBE_SCORE_THRESHOLD
-    ):
+    # Rule 3: Document-grounded only when probe similarity meets PROBE_SCORE_THRESHOLD.
+    elif probe_score is not None and probe_score >= PROBE_SCORE_THRESHOLD:
         gen_component = (
             "large_llm"
             if features.difficulty_score >= DIFFICULTY_LARGE
@@ -134,15 +141,14 @@ def build_adaptive_plan(
                 type="generate",
                 component=gen_component,
                 depends_on=["step-1"],
+                params={"grounding": "soft"},
             ),
         ]
-        if features.needs_retrieval:
-            route_reason = f"needs_retrieval: retriever + {gen_component}"
-        else:
-            route_reason = (
-                f"probe hit ({probe_score:.4f} >= {PROBE_SCORE_THRESHOLD}): "
-                f"retriever + {gen_component}"
-            )
+        route_reason = (
+            f"probe hit ({probe_score:.4f} >= {PROBE_SCORE_THRESHOLD}, "
+            f"advisory_needs_retrieval={features.needs_retrieval}): "
+            f"retriever + {gen_component}"
+        )
 
     # Rule 4: General query with no retrieval/tool; route by difficulty score.
     else:
@@ -162,14 +168,20 @@ def build_adaptive_plan(
             )
         ]
         if needs_probe(features) and probe_score is None:
-            route_reason = f"probe failed; general fallback: {gen_component}"
+            route_reason = (
+                f"probe failed (advisory_needs_retrieval={features.needs_retrieval}); "
+                f"general fallback: {gen_component}"
+            )
         elif needs_probe(features):
             route_reason = (
-                f"probe miss ({probe_score:.4f} < {PROBE_SCORE_THRESHOLD}): "
-                f"{gen_component}"
+                f"probe miss ({probe_score:.4f} < {PROBE_SCORE_THRESHOLD}, "
+                f"advisory_needs_retrieval={features.needs_retrieval}): {gen_component}"
             )
         else:
-            route_reason = f"general ({features.predicted_tier}): {gen_component}"
+            route_reason = (
+                f"general ({features.predicted_tier}, "
+                f"advisory_needs_retrieval={features.needs_retrieval}): {gen_component}"
+            )
 
     return Plan(
         query_id=query.query_id,

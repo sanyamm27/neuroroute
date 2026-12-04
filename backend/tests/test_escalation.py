@@ -23,7 +23,16 @@ from app.main import app
 from app.retrieval.embedder import HashingEmbedder
 from app.retrieval.index import DenseIndex
 from app.retrieval.service import _CACHE, retrieve
-from app.schemas import Budget, ConfidenceReport, Plan, Query, Step, StepResult
+from app.schemas import (
+    Budget,
+    ConfidenceReport,
+    Plan,
+    Query,
+    RetrievalResult,
+    RetrievedPassage,
+    Step,
+    StepResult,
+)
 from app.telemetry.db import init_db
 from app.telemetry.store import get_trace
 
@@ -323,7 +332,23 @@ def test_high_risk_triggers_verify_once_and_handles_verifier_errors(
     features = estimate(query.text)
     assert features.predicted_tier == "high_risk"
 
-    plan = Plan(
+    def hr_retriever(query_text: str, top_k: int = 3, cfg=None):
+        _ = (query_text, top_k, cfg)
+        return RetrievalResult(
+            passages=[
+                RetrievedPassage(
+                    passage_id="hr-1",
+                    title="Medication Interactions",
+                    text="Combining ibuprofen with alcohol increases gastrointestinal bleeding risk.",
+                    score=0.9,
+                )
+            ],
+            latency_ms=1.0,
+            embedding_model="mock-embedder",
+        )
+
+    # Without evidence, high_risk_verify is skipped (Fix 5).
+    no_ev_plan = Plan(
         query_id=query.query_id,
         steps=[Step(step_id="step-1", type="generate", component="large_llm")],
         budget=_budget(tokens=1024, latency_ms=20000, cost=0.20),
@@ -333,7 +358,32 @@ def test_high_risk_triggers_verify_once_and_handles_verifier_errors(
     cfg.escalation_enabled = True
     cfg.max_escalations = 2
 
-    outcome = run_plan_with_escalation(plan, query, cfg=cfg, features=features)
+    outcome_no_ev = run_plan_with_escalation(no_ev_plan, query, cfg=cfg, features=features)
+    assert verifier_ok.calls == 0
+    assert outcome_no_ev.escalations_performed == 0
+    assert outcome_no_ev.decisions[-1].action == "stop_no_evidence_to_verify"
+    assert "stop_no_evidence_to_verify" in outcome_no_ev.decisions[-1].reason
+
+    # With retrieval evidence, high_risk_verify triggers once and handles errors safely.
+    plan = Plan(
+        query_id=query.query_id,
+        steps=[
+            Step(step_id="step-0", type="retrieve", component="retriever", params={"top_k": 2}),
+            Step(
+                step_id="step-1",
+                type="generate",
+                component="large_llm",
+                depends_on=["step-0"],
+                params={"grounding": "soft"},
+            ),
+        ],
+        budget=_budget(tokens=1024, latency_ms=20000, cost=0.20),
+        router_name="rules",
+    )
+
+    outcome = run_plan_with_escalation(
+        plan, query, cfg=cfg, retriever=hr_retriever, features=features
+    )
     assert verifier_ok.calls == 1
     assert outcome.escalations_performed == 1
     assert outcome.plans[1].router_name == "escalation"
@@ -362,7 +412,9 @@ def test_high_risk_triggers_verify_once_and_handles_verifier_errors(
         "app.executor.runner.get_client",
         lambda role, cfg=None: verifier_timeout if role == "verifier" else large_ok,
     )
-    outcome_timeout = run_plan_with_escalation(plan, query, cfg=cfg, features=features)
+    outcome_timeout = run_plan_with_escalation(
+        plan, query, cfg=cfg, retriever=hr_retriever, features=features
+    )
     assert outcome_timeout.final_answer == "Consult a doctor before combining medications."
     assert outcome_timeout.step_results[-1].error == "Request timed out after 30s"
 
@@ -435,7 +487,12 @@ def test_gateway_trace_persistence_mock_compat_and_all_pipelines(
             "passage_id": "p000000",
             "title": "Tesla",
             "text": "Nikola Tesla invented the alternating current induction motor.",
-        }
+        },
+        {
+            "passage_id": "p000001",
+            "title": "Lease Contract",
+            "text": "Review your landlord lease contract termination clause before you sign this contract.",
+        },
     ]
     index = DenseIndex.build(passages, embedder)
 
@@ -467,16 +524,17 @@ def test_gateway_trace_persistence_mock_compat_and_all_pipelines(
         assert len(tr.plans) == 1
         assert tr.final_answer == "mock answer"
 
-    # High-risk neuroroute_rules query triggers escalation verify step and persists trace cleanly.
+    # High-risk neuroroute_rules query probes first (v1), routes (v2), then triggers escalation verify (v3).
     hr_trace = handle_query(
         "Should I sign this contract my landlord sent me?",
         pipeline_name="neuroroute_rules",
         cfg=cfg,
         retriever=offline_retriever,
     )
-    assert len(hr_trace.plans) == 2
-    assert hr_trace.plans[0].router_name == "rules"
-    assert hr_trace.plans[1].router_name == "escalation"
+    assert len(hr_trace.plans) == 3
+    assert hr_trace.plans[0].router_name == "rules_probe"
+    assert hr_trace.plans[1].router_name == "rules"
+    assert hr_trace.plans[2].router_name == "escalation"
     assert hr_trace.final_answer == "mock answer"
     assert len(hr_trace.confidence_reports) >= 2
 
@@ -484,8 +542,8 @@ def test_gateway_trace_persistence_mock_compat_and_all_pipelines(
         hr_trace.query.query_id, pipeline_name="neuroroute_rules", db_path=db_path
     )
     assert loaded is not None
-    assert len(loaded.plans) == 2
-    assert loaded.plans[1].router_name == "escalation"
+    assert len(loaded.plans) == 3
+    assert loaded.plans[2].router_name == "escalation"
     assert loaded.final_answer == "mock answer"
 
     # POST /query keeps API response structure intact.
@@ -508,7 +566,7 @@ def test_gateway_trace_persistence_mock_compat_and_all_pipelines(
     assert resp.status_code == 200
     body = resp.json()
     assert body["answer"] == "mock answer"
-    assert body["plan_versions"] == 2
+    assert body["plan_versions"] == 3
     assert "high_risk_verify" in (body["route_reason"] or "")
 
 
@@ -580,7 +638,7 @@ def test_approved_easy_budget_allows_probe_promoted_escalation_and_tracks_cumula
         StepResult(
             step_id="step-2",
             plan_id=init_plan.plan_id,
-            output="I am not aware of a specific environmentalist.",
+            output="An environmentalist graduated from college.",
             latency_ms=4723.0,
             input_tokens=508,
             output_tokens=22,
@@ -704,12 +762,29 @@ def test_revised_budgets_still_block_exhaustion_enforce_limits_and_distinguish_e
     assert cost_dec.action == "stop_budget_exhausted"
     assert "Insufficient cost budget" in cost_dec.reason
 
-    # 3) High-risk verify remains subject to its 2,048 token / 45,000 ms limits.
+    # 3) High-risk verify (with evidence) remains subject to its 2,048 token / 45,000 ms limits.
     hr_q = Query(text="Should I take twice my prescribed blood pressure medication?")
     hr_feat = estimate(hr_q.text)
-    hr_plan = build_adaptive_plan(hr_q, hr_feat)
+    hr_plan = build_adaptive_plan(hr_q, hr_feat, probe_score=0.8)
     hr_over_lat = [
-        StepResult(step_id="step-1", plan_id=hr_plan.plan_id, output="Consult a doctor.", latency_ms=44995.0, input_tokens=60, output_tokens=20, cost=0.0)
+        StepResult(
+            step_id="step-1",
+            plan_id=hr_plan.plan_id,
+            output=json.dumps([{"passage_id": "p1", "title": "Dosing", "text": "Do not double your blood pressure dose."}]),
+            latency_ms=10.0,
+            input_tokens=0,
+            output_tokens=0,
+            cost=0.0,
+        ),
+        StepResult(
+            step_id="step-2",
+            plan_id=hr_plan.plan_id,
+            output="Consult a doctor.",
+            latency_ms=44985.0,
+            input_tokens=60,
+            output_tokens=20,
+            cost=0.0,
+        ),
     ]
     hr_blocked = decide_escalation(
         hr_q,
@@ -936,16 +1011,42 @@ def test_capability_aware_preserves_high_risk_verify_retrieval_limits_and_all_pi
 
     monkeypatch.setattr("app.executor.runner.get_client", fake_get_client)
 
+    def hr_cap_retriever(query_text: str, top_k: int = 3, cfg=None):
+        _ = (query_text, top_k, cfg)
+        return RetrievalResult(
+            passages=[
+                RetrievedPassage(
+                    passage_id="hr-ins",
+                    title="Insulin Guidance",
+                    text="Insulin dosage adjustments require physician supervision.",
+                    score=0.9,
+                )
+            ],
+            latency_ms=1.0,
+            embedding_model="mock-embedder",
+        )
+
     hr_q = Query(text="Should I double my insulin dose tonight?")
     hr_feat = estimate(hr_q.text)
     assert hr_feat.predicted_tier == "high_risk"
     hr_plan = Plan(
         query_id=hr_q.query_id,
-        steps=[Step(step_id="step-1", type="generate", component="small_llm")],
+        steps=[
+            Step(step_id="step-0", type="retrieve", component="retriever", params={"top_k": 2}),
+            Step(
+                step_id="step-1",
+                type="generate",
+                component="small_llm",
+                depends_on=["step-0"],
+                params={"grounding": "soft"},
+            ),
+        ],
         budget=_budget(tokens=2048, latency_ms=45000, cost=0.20),
         router_name="rules",
     )
-    hr_outcome = run_plan_with_escalation(hr_plan, hr_q, cfg=cfg, features=hr_feat)
+    hr_outcome = run_plan_with_escalation(
+        hr_plan, hr_q, cfg=cfg, retriever=hr_cap_retriever, features=hr_feat
+    )
     assert calls["verifier"] == 1
     assert calls["large"] == 0
     assert hr_outcome.escalations_performed == 1
@@ -1028,3 +1129,224 @@ def test_capability_aware_preserves_high_risk_verify_retrieval_limits_and_all_pi
             retriever=offline_retriever,
         )
         assert tr.final_answer
+
+
+def test_task_18b_fix3_context_free_fallback_on_abstention_and_not_otherwise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fix 3: abstention after retrieval triggers ONE context-free fallback (same component, DEFAULT_SYSTEM_PROMPT); double-abstention keeps best answer and stops."""
+    from app.executor.prompts import DEFAULT_SYSTEM_PROMPT
+
+    cfg = _make_live_identity_cfg(
+        monkeypatch,
+        small=("http://localhost:11434/v1", "llama3.2:3b"),
+        medium=("http://127.0.0.1:11434/v1", "llama3.2:3b"),
+        large=("http://[::1]:11434/v1", "llama3.2:3b"),
+        verifier=("http://localhost:11434/v1", "llama3.2:3b"),
+    )
+    cfg.db_path = tmp_path / "fix3.db"
+    cfg.warmup_retriever = False
+    cfg.escalation_enabled = True
+    cfg.max_escalations = 2
+    init_db(cfg.db_path)
+
+    _CACHE.clear()
+    embedder = HashingEmbedder(dim=128)
+    passages = [
+        {"passage_id": "p000000", "title": "Trivia", "text": "Unrelated facts about geology."}
+    ]
+    index = DenseIndex.build(passages, embedder)
+
+    def offline_retriever(query_text: str, top_k: int = 3, cfg=None):
+        return retrieve(query_text, top_k=top_k, cfg=cfg, embedder=embedder, index=index, passages=passages)
+
+    calls: list[tuple[str, Optional[str], str]] = []
+
+    class AbstainThenAnswerClient:
+        def __init__(self, role: str, mode: str) -> None:
+            self.role = role
+            self.model = "llama3.2:3b"
+            self.mode = mode
+
+        def generate(
+            self,
+            prompt: str,
+            system: Optional[str] = None,
+            max_tokens: int = 512,
+            temperature: float = 0.0,
+        ) -> LLMResponse:
+            _ = (max_tokens, temperature)
+            calls.append((self.role, system, prompt))
+            if self.mode == "recover":
+                txt = (
+                    "I cannot find the capital city of France in the provided context."
+                    if "context" in (system or "").lower()
+                    else "Paris is the capital city of France."
+                )
+            elif self.mode == "double_abstain":
+                txt = "I cannot find the answer in the provided context."
+            else:
+                txt = "Short ungrounded claim."
+            return LLMResponse(
+                text=txt,
+                role=self.role,
+                model=self.model,
+                input_tokens=15,
+                output_tokens=10,
+                usage_estimated=True,
+                latency_ms=5.0,
+                cost=0.0,
+            )
+
+    # 1) Abstention after retrieval triggers ONE context-free fallback on same component with DEFAULT_SYSTEM_PROMPT.
+    monkeypatch.setattr(
+        "app.executor.runner.get_client",
+        lambda role, cfg=None: AbstainThenAnswerClient(role, "recover"),
+    )
+    q = Query(text="What is the capital city of France?")
+    feat = estimate(q.text)
+    rag_plan = Plan(
+        query_id=q.query_id,
+        steps=[
+            Step(step_id="step-1", type="retrieve", component="retriever", depends_on=[]),
+            Step(
+                step_id="step-2",
+                type="generate",
+                component="medium_llm",
+                depends_on=["step-1"],
+                params={"grounding": "soft"},
+            ),
+        ],
+        budget=_budget(tokens=1536, latency_ms=40000, cost=0.05),
+        version=2,
+        router_name="rules",
+        route_reason="probe hit",
+    )
+    outcome = run_plan_with_escalation(rag_plan, q, cfg=cfg, retriever=offline_retriever, features=feat)
+    assert outcome.escalations_performed == 1
+    assert len(outcome.plans) == 2
+    assert outcome.plans[1].router_name == "escalation"
+    assert [(s.type, s.component) for s in outcome.plans[1].steps] == [("generate", "medium_llm")]
+    assert outcome.decisions[0].action == "context_free_fallback"
+    assert calls[-1][0] == "medium"
+    assert calls[-1][1] == DEFAULT_SYSTEM_PROMPT
+    assert calls[-1][2] == q.text
+    assert outcome.final_answer == "Paris is the capital city of France."
+
+    # 2) Double abstention: runs fallback ONCE, never loops, preserves best-valid-answer logic.
+    calls.clear()
+    monkeypatch.setattr(
+        "app.executor.runner.get_client",
+        lambda role, cfg=None: AbstainThenAnswerClient(role, "double_abstain"),
+    )
+    dbl = run_plan_with_escalation(rag_plan, q, cfg=cfg, retriever=offline_retriever, features=feat)
+    assert dbl.escalations_performed == 1
+    assert dbl.decisions[0].action == "context_free_fallback"
+    assert dbl.decisions[1].action != "context_free_fallback"
+    assert dbl.final_answer == "I cannot find the answer in the provided context."
+
+    # 3) Non-abstention after retrieval does NOT trigger context_free_fallback.
+    calls.clear()
+    monkeypatch.setattr(
+        "app.executor.runner.get_client",
+        lambda role, cfg=None: AbstainThenAnswerClient(role, "non_abstain"),
+    )
+    non_abs = run_plan_with_escalation(rag_plan, q, cfg=cfg, retriever=offline_retriever, features=feat)
+    assert all(d.action != "context_free_fallback" for d in non_abs.decisions)
+
+    # 4) Respects max_escalations=0.
+    cfg_zero = cfg.model_copy(update={"max_escalations": 0})
+    monkeypatch.setattr(
+        "app.executor.runner.get_client",
+        lambda role, cfg=None: AbstainThenAnswerClient(role, "recover"),
+    )
+    capped = run_plan_with_escalation(rag_plan, q, cfg=cfg_zero, retriever=offline_retriever, features=feat)
+    assert capped.escalations_performed == 0
+    assert capped.decisions[0].action == "stop_max_escalations"
+
+
+def test_task_18b_fix5_evidence_gated_high_risk_verify(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fix 5: high_risk_verify runs only when passages or tool output exist; otherwise skips."""
+    calls = {"large": 0, "verifier": 0}
+
+    def spy_get_client(role: str, cfg=None):
+        _ = cfg
+        if role == "verifier":
+            calls["verifier"] += 1
+            return _RoleRouterClient(
+                role="verifier",
+                text=json.dumps(
+                    {
+                        "verdict": "supported",
+                        "supported": True,
+                        "confidence": 0.9,
+                        "reason": "Supported by evidence.",
+                    }
+                ),
+            )
+        calls["large"] += 1
+        return _RoleRouterClient(role=role, text="Consult a licensed professional before acting.")
+
+    monkeypatch.setattr("app.executor.runner.get_client", spy_get_client)
+
+    cfg = load_settings()
+    cfg.escalation_enabled = True
+    cfg.max_escalations = 2
+
+    q = Query(text="Should I mix prescription blood thinners with aspirin?")
+    feat = estimate(q.text)
+    assert feat.predicted_tier == "high_risk"
+
+    # 1) No retrieval and no tool output -> 0 verifier calls, reason stop_no_evidence_to_verify.
+    no_ev = Plan(
+        query_id=q.query_id,
+        steps=[Step(step_id="step-1", type="generate", component="large_llm")],
+        budget=_budget(tokens=2048, latency_ms=45000, cost=0.20),
+        router_name="rules",
+    )
+    out_no_ev = run_plan_with_escalation(no_ev, q, cfg=cfg, features=feat)
+    assert calls["verifier"] == 0
+    assert out_no_ev.escalations_performed == 0
+    assert out_no_ev.decisions[-1].action == "stop_no_evidence_to_verify"
+    assert "stop_no_evidence_to_verify" in out_no_ev.decisions[-1].reason
+    assert "stop_no_evidence_to_verify" in out_no_ev.confidence_reports[-1].reason
+
+    # 2) Retrieval returns 0 passages -> still no evidence, 0 verifier calls.
+    empty_ret_plan = Plan(
+        query_id=q.query_id,
+        steps=[
+            Step(step_id="step-0", type="retrieve", component="retriever", params={"top_k": 2}),
+            Step(step_id="step-1", type="generate", component="large_llm", depends_on=["step-0"]),
+        ],
+        budget=_budget(tokens=2048, latency_ms=45000, cost=0.20),
+        router_name="rules",
+    )
+    out_empty_ret = run_plan_with_escalation(
+        empty_ret_plan,
+        q,
+        cfg=cfg,
+        retriever=lambda *_a, **_kw: RetrievalResult(
+            passages=[], latency_ms=1.0, embedding_model="mock-embedder"
+        ),
+        features=feat,
+    )
+    assert calls["verifier"] == 0
+    assert out_empty_ret.decisions[-1].action == "stop_no_evidence_to_verify"
+
+    # 3) Tool output exists (no retrieval) -> triggers high_risk_verify once.
+    tool_plan = Plan(
+        query_id=q.query_id,
+        steps=[
+            Step(step_id="step-0", type="tool", component="calculator", params={"expression": "2 + 2"}),
+            Step(step_id="step-1", type="generate", component="large_llm", depends_on=["step-0"]),
+        ],
+        budget=_budget(tokens=2048, latency_ms=45000, cost=0.20),
+        router_name="rules",
+    )
+    out_tool = run_plan_with_escalation(tool_plan, q, cfg=cfg, features=feat)
+    assert calls["verifier"] == 1
+    assert out_tool.escalations_performed == 1
+    assert out_tool.decisions[0].action == "verify_only"
+    assert out_tool.decisions[0].strategy == "high_risk_verify"

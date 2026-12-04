@@ -152,6 +152,7 @@ def test_run_benchmark_reports_notional_costs_when_pricing_configured(
 
     payload = result["summary_payload"]
     assert payload["split"] == "test"
+    assert payload["config"]["llm_timeout_s"] == cfg.llm_timeout_s
     assert payload["cost_available"] is True
     small_sum, large_sum = payload["summaries"]
     assert small_sum["cost_status"] == "notional"

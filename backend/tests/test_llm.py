@@ -139,7 +139,7 @@ def test_persistent_500_returns_error_and_empty_text() -> None:
 
 
 def test_timeout_returns_error_without_raising() -> None:
-    """Timeouts retry once and then return an LLMResponse with error set."""
+    """Read timeouts fail fast in 1 attempt and return an LLMResponse with error set."""
     attempts = {"count": 0}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -156,10 +156,11 @@ def test_timeout_returns_error_without_raising() -> None:
     )
     resp = client.generate("Solve this")
 
-    assert attempts["count"] == 2
+    assert attempts["count"] == 1
     assert resp.text == ""
     assert resp.error is not None
     assert "timed out" in resp.error.lower()
+    assert "after 1 attempt(s)" in resp.error
 
 
 def test_api_key_never_appears_in_error_string() -> None:

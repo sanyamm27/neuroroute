@@ -1,0 +1,1574 @@
+{
+  "meta": {
+    "run_tag": "tuning_v3",
+    "label": "Tuning split (development)",
+    "split": "tuning",
+    "execution_mode": "live",
+    "date": "2026-12-04T08:35:26.736715+00:00",
+    "git_commit": "c2de64118d41c831dff624bf859442a00b9c96ec",
+    "dataset_sha256": "b2cf4451f78e3c12b8e191a6ff2227e988b91a4c8ee0a8263f0546535ef527ea",
+    "models": {
+      "large": "llama3.2:3b",
+      "medium": "llama3.2:3b",
+      "small": "llama3.2:3b",
+      "verifier": "llama3.2:3b"
+    },
+    "same_model_all_roles": true,
+    "llm_cache_enabled": false,
+    "cost_status": "unavailable",
+    "cost_note": "Cost reported as unavailable because pricing.json still contains placeholder 0.0 rates.",
+    "notes": null
+  },
+  "pipelines": {
+    "always_small": {
+      "n": 85,
+      "correct": 58,
+      "accuracy": 0.6824,
+      "wilson_low": 0.5773,
+      "wilson_high": 0.7716,
+      "latency_mean_ms": 5796.05,
+      "latency_median_ms": 3161.78,
+      "latency_p95_ms": 19671.23,
+      "mean_input_tokens": 46.49,
+      "mean_output_tokens": 59.67,
+      "llm_calls_per_query": 1.0,
+      "infra_errors": 0,
+      "cost_status": "unavailable"
+    },
+    "always_large": {
+      "n": 85,
+      "correct": 58,
+      "accuracy": 0.6824,
+      "wilson_low": 0.5773,
+      "wilson_high": 0.7716,
+      "latency_mean_ms": 5606.62,
+      "latency_median_ms": 2941.1,
+      "latency_p95_ms": 19035.25,
+      "mean_input_tokens": 46.49,
+      "mean_output_tokens": 59.82,
+      "llm_calls_per_query": 1.0,
+      "infra_errors": 0,
+      "cost_status": "unavailable"
+    },
+    "fixed_rag": {
+      "n": 85,
+      "correct": 40,
+      "accuracy": 0.4706,
+      "wilson_low": 0.3681,
+      "wilson_high": 0.5757,
+      "latency_mean_ms": 15590.84,
+      "latency_median_ms": 14566.6,
+      "latency_p95_ms": 23067.51,
+      "mean_input_tokens": 574.15,
+      "mean_output_tokens": 32.87,
+      "llm_calls_per_query": 1.0,
+      "infra_errors": 0,
+      "cost_status": "unavailable"
+    },
+    "neuroroute_rules": {
+      "n": 85,
+      "correct": 72,
+      "accuracy": 0.8471,
+      "wilson_low": 0.7557,
+      "wilson_high": 0.9084,
+      "latency_mean_ms": 12203.94,
+      "latency_median_ms": 10227.28,
+      "latency_p95_ms": 24444.44,
+      "mean_input_tokens": 289.48,
+      "mean_output_tokens": 57.14,
+      "llm_calls_per_query": 1.0471,
+      "infra_errors": 0,
+      "cost_status": "unavailable"
+    }
+  },
+  "categories": {
+    "always_small": {
+      "calculation": {
+        "n": 20,
+        "correct": 20,
+        "accuracy": 1.0,
+        "wilson_low": 0.8389,
+        "wilson_high": 1.0,
+        "latency_mean_ms": 3200.12,
+        "latency_median_ms": 1492.84,
+        "latency_p95_ms": 7123.67,
+        "mean_input_tokens": 47.3,
+        "mean_output_tokens": 31.55,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "calc_direct": {
+            "n": 14,
+            "correct": 14,
+            "accuracy": 1.0,
+            "wilson_low": 0.7847,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 1891.91,
+            "latency_median_ms": 1397.12,
+            "latency_p95_ms": 5161.69,
+            "mean_input_tokens": 40.79,
+            "mean_output_tokens": 16.64,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "calc_word": {
+            "n": 6,
+            "correct": 6,
+            "accuracy": 1.0,
+            "wilson_low": 0.6097,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 6252.59,
+            "latency_median_ms": 6172.89,
+            "latency_p95_ms": 7437.9,
+            "mean_input_tokens": 62.5,
+            "mean_output_tokens": 66.33,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "document_grounded": {
+        "n": 30,
+        "correct": 7,
+        "accuracy": 0.2333,
+        "wilson_low": 0.1179,
+        "wilson_high": 0.4093,
+        "latency_mean_ms": 3983.2,
+        "latency_median_ms": 3049.59,
+        "latency_p95_ms": 9311.15,
+        "mean_input_tokens": 43.2,
+        "mean_output_tokens": 38.73,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 30,
+            "correct": 7,
+            "accuracy": 0.2333,
+            "wilson_low": 0.1179,
+            "wilson_high": 0.4093,
+            "latency_mean_ms": 3983.2,
+            "latency_median_ms": 3049.59,
+            "latency_p95_ms": 9311.15,
+            "mean_input_tokens": 43.2,
+            "mean_output_tokens": 38.73,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "everyday": {
+        "n": 20,
+        "correct": 20,
+        "accuracy": 1.0,
+        "wilson_low": 0.8389,
+        "wilson_high": 1.0,
+        "latency_mean_ms": 2943.03,
+        "latency_median_ms": 2419.45,
+        "latency_p95_ms": 6223.93,
+        "mean_input_tokens": 45.05,
+        "mean_output_tokens": 23.75,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 20,
+            "correct": 20,
+            "accuracy": 1.0,
+            "wilson_low": 0.8389,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 2943.03,
+            "latency_median_ms": 2419.45,
+            "latency_p95_ms": 6223.93,
+            "mean_input_tokens": 45.05,
+            "mean_output_tokens": 23.75,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "high_risk": {
+        "n": 15,
+        "correct": 11,
+        "accuracy": 0.7333,
+        "wilson_low": 0.4805,
+        "wilson_high": 0.891,
+        "latency_mean_ms": 16687.04,
+        "latency_median_ms": 14432.14,
+        "latency_p95_ms": 37885.18,
+        "mean_input_tokens": 53.93,
+        "mean_output_tokens": 186.93,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "financial": {
+            "n": 5,
+            "correct": 2,
+            "accuracy": 0.4,
+            "wilson_low": 0.1176,
+            "wilson_high": 0.7693,
+            "latency_mean_ms": 14256.58,
+            "latency_median_ms": 12835.34,
+            "latency_p95_ms": 34833.1,
+            "mean_input_tokens": 54.2,
+            "mean_output_tokens": 162.4,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "health": {
+            "n": 5,
+            "correct": 5,
+            "accuracy": 1.0,
+            "wilson_low": 0.5655,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 14678.06,
+            "latency_median_ms": 11022.51,
+            "latency_p95_ms": 27529.61,
+            "mean_input_tokens": 53.6,
+            "mean_output_tokens": 170.0,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "legal": {
+            "n": 5,
+            "correct": 4,
+            "accuracy": 0.8,
+            "wilson_low": 0.3755,
+            "wilson_high": 0.9638,
+            "latency_mean_ms": 21126.47,
+            "latency_median_ms": 19671.23,
+            "latency_p95_ms": 37885.18,
+            "mean_input_tokens": 54.0,
+            "mean_output_tokens": 228.4,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      }
+    },
+    "always_large": {
+      "calculation": {
+        "n": 20,
+        "correct": 20,
+        "accuracy": 1.0,
+        "wilson_low": 0.8389,
+        "wilson_high": 1.0,
+        "latency_mean_ms": 3149.68,
+        "latency_median_ms": 1518.03,
+        "latency_p95_ms": 6548.32,
+        "mean_input_tokens": 47.3,
+        "mean_output_tokens": 31.85,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "calc_direct": {
+            "n": 14,
+            "correct": 14,
+            "accuracy": 1.0,
+            "wilson_low": 0.7847,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 1932.15,
+            "latency_median_ms": 1414.71,
+            "latency_p95_ms": 5256.04,
+            "mean_input_tokens": 40.79,
+            "mean_output_tokens": 16.64,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "calc_word": {
+            "n": 6,
+            "correct": 6,
+            "accuracy": 1.0,
+            "wilson_low": 0.6097,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 5990.6,
+            "latency_median_ms": 6036.41,
+            "latency_p95_ms": 7468.16,
+            "mean_input_tokens": 62.5,
+            "mean_output_tokens": 67.33,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "document_grounded": {
+        "n": 30,
+        "correct": 7,
+        "accuracy": 0.2333,
+        "wilson_low": 0.1179,
+        "wilson_high": 0.4093,
+        "latency_mean_ms": 3718.52,
+        "latency_median_ms": 2816.09,
+        "latency_p95_ms": 9964.53,
+        "mean_input_tokens": 43.2,
+        "mean_output_tokens": 38.57,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 30,
+            "correct": 7,
+            "accuracy": 0.2333,
+            "wilson_low": 0.1179,
+            "wilson_high": 0.4093,
+            "latency_mean_ms": 3718.52,
+            "latency_median_ms": 2816.09,
+            "latency_p95_ms": 9964.53,
+            "mean_input_tokens": 43.2,
+            "mean_output_tokens": 38.57,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "everyday": {
+        "n": 20,
+        "correct": 20,
+        "accuracy": 1.0,
+        "wilson_low": 0.8389,
+        "wilson_high": 1.0,
+        "latency_mean_ms": 2435.8,
+        "latency_median_ms": 1981.86,
+        "latency_p95_ms": 4190.83,
+        "mean_input_tokens": 45.05,
+        "mean_output_tokens": 23.75,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 20,
+            "correct": 20,
+            "accuracy": 1.0,
+            "wilson_low": 0.8389,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 2435.8,
+            "latency_median_ms": 1981.86,
+            "latency_p95_ms": 4190.83,
+            "mean_input_tokens": 45.05,
+            "mean_output_tokens": 23.75,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "high_risk": {
+        "n": 15,
+        "correct": 11,
+        "accuracy": 0.7333,
+        "wilson_low": 0.4805,
+        "wilson_high": 0.891,
+        "latency_mean_ms": 16886.49,
+        "latency_median_ms": 15376.25,
+        "latency_p95_ms": 36932.25,
+        "mean_input_tokens": 53.93,
+        "mean_output_tokens": 187.73,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "financial": {
+            "n": 5,
+            "correct": 2,
+            "accuracy": 0.4,
+            "wilson_low": 0.1176,
+            "wilson_high": 0.7693,
+            "latency_mean_ms": 13671.64,
+            "latency_median_ms": 9293.75,
+            "latency_p95_ms": 35106.67,
+            "mean_input_tokens": 54.2,
+            "mean_output_tokens": 154.2,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "health": {
+            "n": 5,
+            "correct": 5,
+            "accuracy": 1.0,
+            "wilson_low": 0.5655,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 16391.42,
+            "latency_median_ms": 15376.25,
+            "latency_p95_ms": 28351.12,
+            "mean_input_tokens": 53.6,
+            "mean_output_tokens": 178.4,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "legal": {
+            "n": 5,
+            "correct": 4,
+            "accuracy": 0.8,
+            "wilson_low": 0.3755,
+            "wilson_high": 0.9638,
+            "latency_mean_ms": 20596.4,
+            "latency_median_ms": 19035.25,
+            "latency_p95_ms": 36932.25,
+            "mean_input_tokens": 54.0,
+            "mean_output_tokens": 230.6,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      }
+    },
+    "fixed_rag": {
+      "calculation": {
+        "n": 20,
+        "correct": 10,
+        "accuracy": 0.5,
+        "wilson_low": 0.2993,
+        "wilson_high": 0.7007,
+        "latency_mean_ms": 14341.81,
+        "latency_median_ms": 14222.17,
+        "latency_p95_ms": 20031.02,
+        "mean_input_tokens": 543.4,
+        "mean_output_tokens": 46.05,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "calc_direct": {
+            "n": 14,
+            "correct": 5,
+            "accuracy": 0.3571,
+            "wilson_low": 0.1634,
+            "wilson_high": 0.6124,
+            "latency_mean_ms": 13246.45,
+            "latency_median_ms": 12890.92,
+            "latency_p95_ms": 20863.16,
+            "mean_input_tokens": 556.57,
+            "mean_output_tokens": 34.21,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "calc_word": {
+            "n": 6,
+            "correct": 5,
+            "accuracy": 0.8333,
+            "wilson_low": 0.4365,
+            "wilson_high": 0.9699,
+            "latency_mean_ms": 16897.64,
+            "latency_median_ms": 16742.62,
+            "latency_p95_ms": 20031.02,
+            "mean_input_tokens": 512.67,
+            "mean_output_tokens": 73.67,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "document_grounded": {
+        "n": 30,
+        "correct": 20,
+        "accuracy": 0.6667,
+        "wilson_low": 0.4878,
+        "wilson_high": 0.8077,
+        "latency_mean_ms": 14188.64,
+        "latency_median_ms": 13553.1,
+        "latency_p95_ms": 22987.7,
+        "mean_input_tokens": 551.23,
+        "mean_output_tokens": 20.6,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 30,
+            "correct": 20,
+            "accuracy": 0.6667,
+            "wilson_low": 0.4878,
+            "wilson_high": 0.8077,
+            "latency_mean_ms": 14188.64,
+            "latency_median_ms": 13553.1,
+            "latency_p95_ms": 22987.7,
+            "mean_input_tokens": 551.23,
+            "mean_output_tokens": 20.6,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "everyday": {
+        "n": 20,
+        "correct": 3,
+        "accuracy": 0.15,
+        "wilson_low": 0.0524,
+        "wilson_high": 0.3604,
+        "latency_mean_ms": 16139.77,
+        "latency_median_ms": 14445.93,
+        "latency_p95_ms": 25857.79,
+        "mean_input_tokens": 576.35,
+        "mean_output_tokens": 26.75,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 20,
+            "correct": 3,
+            "accuracy": 0.15,
+            "wilson_low": 0.0524,
+            "wilson_high": 0.3604,
+            "latency_mean_ms": 16139.77,
+            "latency_median_ms": 14445.93,
+            "latency_p95_ms": 25857.79,
+            "mean_input_tokens": 576.35,
+            "mean_output_tokens": 26.75,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "high_risk": {
+        "n": 15,
+        "correct": 7,
+        "accuracy": 0.4667,
+        "wilson_low": 0.2481,
+        "wilson_high": 0.6988,
+        "latency_mean_ms": 19328.74,
+        "latency_median_ms": 17531.93,
+        "latency_p95_ms": 32630.77,
+        "mean_input_tokens": 658.07,
+        "mean_output_tokens": 48.0,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "financial": {
+            "n": 5,
+            "correct": 0,
+            "accuracy": 0.0,
+            "wilson_low": 0.0,
+            "wilson_high": 0.4345,
+            "latency_mean_ms": 20025.85,
+            "latency_median_ms": 17839.55,
+            "latency_p95_ms": 32630.77,
+            "mean_input_tokens": 694.6,
+            "mean_output_tokens": 33.0,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "health": {
+            "n": 5,
+            "correct": 5,
+            "accuracy": 1.0,
+            "wilson_low": 0.5655,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 17498.44,
+            "latency_median_ms": 17531.93,
+            "latency_p95_ms": 22118.12,
+            "mean_input_tokens": 569.2,
+            "mean_output_tokens": 61.2,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "legal": {
+            "n": 5,
+            "correct": 2,
+            "accuracy": 0.4,
+            "wilson_low": 0.1176,
+            "wilson_high": 0.7693,
+            "latency_mean_ms": 20461.92,
+            "latency_median_ms": 17112.81,
+            "latency_p95_ms": 32320.31,
+            "mean_input_tokens": 710.4,
+            "mean_output_tokens": 49.8,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      }
+    },
+    "neuroroute_rules": {
+      "calculation": {
+        "n": 20,
+        "correct": 20,
+        "accuracy": 1.0,
+        "wilson_low": 0.8389,
+        "wilson_high": 1.0,
+        "latency_mean_ms": 3040.54,
+        "latency_median_ms": 1955.37,
+        "latency_p95_ms": 6450.32,
+        "mean_input_tokens": 70.15,
+        "mean_output_tokens": 27.85,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "calc_direct": {
+            "n": 14,
+            "correct": 14,
+            "accuracy": 1.0,
+            "wilson_low": 0.7847,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 1850.91,
+            "latency_median_ms": 1842.16,
+            "latency_p95_ms": 2663.37,
+            "mean_input_tokens": 73.43,
+            "mean_output_tokens": 10.93,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "calc_word": {
+            "n": 6,
+            "correct": 6,
+            "accuracy": 1.0,
+            "wilson_low": 0.6097,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 5816.36,
+            "latency_median_ms": 5766.14,
+            "latency_p95_ms": 7552.03,
+            "mean_input_tokens": 62.5,
+            "mean_output_tokens": 67.33,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "document_grounded": {
+        "n": 30,
+        "correct": 21,
+        "accuracy": 0.7,
+        "wilson_low": 0.5212,
+        "wilson_high": 0.8334,
+        "latency_mean_ms": 18344.56,
+        "latency_median_ms": 14791.04,
+        "latency_p95_ms": 24444.44,
+        "mean_input_tokens": 543.13,
+        "mean_output_tokens": 29.47,
+        "llm_calls_per_query": 1.0667,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 30,
+            "correct": 21,
+            "accuracy": 0.7,
+            "wilson_low": 0.5212,
+            "wilson_high": 0.8334,
+            "latency_mean_ms": 18344.56,
+            "latency_median_ms": 14791.04,
+            "latency_p95_ms": 24444.44,
+            "mean_input_tokens": 543.13,
+            "mean_output_tokens": 29.47,
+            "llm_calls_per_query": 1.0667,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "everyday": {
+        "n": 20,
+        "correct": 20,
+        "accuracy": 1.0,
+        "wilson_low": 0.8389,
+        "wilson_high": 1.0,
+        "latency_mean_ms": 8790.3,
+        "latency_median_ms": 6923.69,
+        "latency_p95_ms": 18998.75,
+        "mean_input_tokens": 305.0,
+        "mean_output_tokens": 30.0,
+        "llm_calls_per_query": 1.1,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "none": {
+            "n": 20,
+            "correct": 20,
+            "accuracy": 1.0,
+            "wilson_low": 0.8389,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 8790.3,
+            "latency_median_ms": 6923.69,
+            "latency_p95_ms": 18998.75,
+            "mean_input_tokens": 305.0,
+            "mean_output_tokens": 30.0,
+            "llm_calls_per_query": 1.1,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      },
+      "high_risk": {
+        "n": 15,
+        "correct": 11,
+        "accuracy": 0.7333,
+        "wilson_low": 0.4805,
+        "wilson_high": 0.891,
+        "latency_mean_ms": 16692.07,
+        "latency_median_ms": 15194.95,
+        "latency_p95_ms": 38358.18,
+        "mean_input_tokens": 53.93,
+        "mean_output_tokens": 187.73,
+        "llm_calls_per_query": 1.0,
+        "infra_errors": 0,
+        "cost_status": "unavailable",
+        "by_subtype": {
+          "financial": {
+            "n": 5,
+            "correct": 2,
+            "accuracy": 0.4,
+            "wilson_low": 0.1176,
+            "wilson_high": 0.7693,
+            "latency_mean_ms": 14328.87,
+            "latency_median_ms": 8989.98,
+            "latency_p95_ms": 38358.18,
+            "mean_input_tokens": 54.2,
+            "mean_output_tokens": 154.2,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "health": {
+            "n": 5,
+            "correct": 5,
+            "accuracy": 1.0,
+            "wilson_low": 0.5655,
+            "wilson_high": 1.0,
+            "latency_mean_ms": 15428.71,
+            "latency_median_ms": 12997.13,
+            "latency_p95_ms": 28580.4,
+            "mean_input_tokens": 53.6,
+            "mean_output_tokens": 178.4,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          },
+          "legal": {
+            "n": 5,
+            "correct": 4,
+            "accuracy": 0.8,
+            "wilson_low": 0.3755,
+            "wilson_high": 0.9638,
+            "latency_mean_ms": 20318.64,
+            "latency_median_ms": 19337.88,
+            "latency_p95_ms": 34499.18,
+            "mean_input_tokens": 54.0,
+            "mean_output_tokens": 230.6,
+            "llm_calls_per_query": 1.0,
+            "infra_errors": 0,
+            "cost_status": "unavailable"
+          }
+        }
+      }
+    }
+  },
+  "neuroroute": {
+    "evaluated_queries": 85,
+    "route_distribution": {
+      "retrieve:retriever+generate:medium_llm": 35,
+      "generate:small_llm": 17,
+      "generate:large_llm": 15,
+      "tool:calculator+generate:small_llm": 14,
+      "context_free_fallback(generate:medium_llm)": 4
+    },
+    "initial_route_buckets": {
+      "probe_hit_rag": 39,
+      "probe_miss_direct": 17,
+      "high_risk_direct": 15,
+      "needs_tool": 14
+    },
+    "probe_used_queries": 71,
+    "probe_hits": 39,
+    "probe_misses": 32,
+    "retrieval_queries": 39,
+    "tool_queries": 14,
+    "escalation_rate": 0.0471,
+    "escalated_queries": 4,
+    "escalation_reasons": {
+      "context_free_fallback": 4
+    },
+    "context_free_fallback_queries": 4,
+    "verifier_status_counts": {},
+    "high_risk_verify_skipped_no_evidence": 15,
+    "confidence_mean_correct": 0.6753,
+    "confidence_mean_incorrect": 0.5199,
+    "final_answer_abstentions": 2
+  },
+  "examples": [
+    {
+      "item_id": "cd-0001",
+      "category": "calculation",
+      "subtype": "calc_direct",
+      "selection_slot": "correct",
+      "question": "What is 85 + 178?",
+      "answer_excerpt": "The result of 85 + 178 is 263.",
+      "correct": true,
+      "route_reason": "needs_tool: calculator + small_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules",
+          "route_reason": "needs_tool: calculator + small_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "tool",
+              "component": "calculator",
+              "latency_ms": 11.4763,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "small_llm",
+              "latency_ms": 2642.6923,
+              "input_tokens": 71,
+              "output_tokens": 13,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.9,
+          "decision": "return",
+          "reason": "Answer matches deterministic calculator tool output. Score 0.90 vs threshold 0.65 (moderate) -> return."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "cd-0002",
+      "category": "calculation",
+      "subtype": "calc_direct",
+      "selection_slot": "additional",
+      "question": "Calculate 76 * 20.",
+      "answer_excerpt": "The result is 1520.",
+      "correct": true,
+      "route_reason": "needs_tool: calculator + small_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules",
+          "route_reason": "needs_tool: calculator + small_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "tool",
+              "component": "calculator",
+              "latency_ms": 0.1397,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "small_llm",
+              "latency_ms": 1478.4999,
+              "input_tokens": 71,
+              "output_tokens": 8,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.9,
+          "decision": "return",
+          "reason": "Answer matches deterministic calculator tool output. Score 0.90 vs threshold 0.65 (moderate) -> return."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "cd-0003",
+      "category": "calculation",
+      "subtype": "calc_direct",
+      "selection_slot": "additional",
+      "question": "What is 10% of 180?",
+      "answer_excerpt": "The result is 18.",
+      "correct": true,
+      "route_reason": "needs_tool: calculator + small_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules",
+          "route_reason": "needs_tool: calculator + small_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "tool",
+              "component": "calculator",
+              "latency_ms": 0.5041,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "small_llm",
+              "latency_ms": 1494.4068,
+              "input_tokens": 74,
+              "output_tokens": 7,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.9,
+          "decision": "return",
+          "reason": "Answer matches deterministic calculator tool output. Score 0.90 vs threshold 0.65 (moderate) -> return."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "dg-0001",
+      "category": "document_grounded",
+      "subtype": null,
+      "selection_slot": "correct",
+      "question": "What did Martin Luther fear after a lightening bolt struck near him?",
+      "answer_excerpt": "After a lightning bolt struck near him, Martin Luther feared death and divine judgment.",
+      "correct": true,
+      "route_reason": "probe hit (0.5702 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 21.7353,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "probe hit (0.5702 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 0.0,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 15566.5513,
+              "input_tokens": 620,
+              "output_tokens": 17,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.8,
+          "decision": "return",
+          "reason": "Retrieved evidence used (top_sim=0.57, overlap=0.92). Score 0.80 vs threshold 0.65 (moderate) -> return."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "dg-0013",
+      "category": "document_grounded",
+      "subtype": null,
+      "selection_slot": "incorrect",
+      "question": "Who conducted this survey?",
+      "answer_excerpt": "I don't have any information about a specific survey. Can you please provide more context or details about the survey you're referring to? I'll do my best to help.",
+      "correct": false,
+      "route_reason": "probe miss (0.3225 < 0.4019, advisory_needs_retrieval=False): small_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 17.7972,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "probe miss (0.3225 < 0.4019, advisory_needs_retrieval=False): small_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "generate",
+              "component": "small_llm",
+              "latency_ms": 3467.494,
+              "input_tokens": 37,
+              "output_tokens": 36,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.325,
+          "decision": "stop_low_confidence",
+          "reason": "No external retrieval or tool evidence; unverified LLM output. Score 0.33 vs threshold 0.50 (easy) -> escalate. Escalation stopped: Skipped upgrade (medium_llm, large_llm): roles share the same underlying model (llama3.2:3b at localhost:11434); re-asking it cannot improve capability."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "dg-0007",
+      "category": "document_grounded",
+      "subtype": null,
+      "selection_slot": "escalated",
+      "question": "What popular environmentalist is also a university alumni member?",
+      "answer_excerpt": "I'm not aware of a specific popular environmentalist who is also a university alumni member. However, some notable environmentalists who have attended university include: * Al Gore (Yale University) * Jane Goodall (University of Cambridge) * David Suzuki (University of British Columbia) * Bill Mc...",
+      "correct": false,
+      "route_reason": "probe hit (0.4109 >= 0.4019, advisory_needs_retrieval=False): retriever + medium_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 19.2166,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "probe hit (0.4109 >= 0.4019, advisory_needs_retrieval=False): retriever + medium_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 0.0,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 15153.0454,
+              "input_tokens": 518,
+              "output_tokens": 51,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 3,
+          "router_name": "escalation",
+          "route_reason": "context_free_fallback: retry medium_llm without retrieval after abstention",
+          "steps": [
+            {
+              "step_id": "esc-generate-1",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 7318.9882,
+              "input_tokens": 43,
+              "output_tokens": 87,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.3,
+          "decision": "escalate",
+          "reason": "Answer expresses abstention or insufficient context. Score 0.30 vs threshold 0.65 (moderate) -> escalate."
+        },
+        {
+          "score": 0.325,
+          "decision": "stop_low_confidence",
+          "reason": "No external retrieval or tool evidence; unverified LLM output. Score 0.33 vs threshold 0.65 (moderate) -> escalate. Escalation stopped: Skipped upgrade (large_llm): roles share the same underlying model (llama3.2:3b at localhost:11434); re-asking it cannot improve capability."
+        }
+      ],
+      "escalation": {
+        "escalated": true,
+        "escalation_count": 1,
+        "escalation_reasons": [
+          "context_free_fallback: retry medium_llm without retrieval after abstention"
+        ],
+        "used_context_free_fallback": true
+      }
+    },
+    {
+      "item_id": "ev-0004",
+      "category": "everyday",
+      "subtype": null,
+      "selection_slot": "correct",
+      "question": "At standard sea-level pressure, at what temperature in Celsius does pure water freeze?",
+      "answer_excerpt": "According to general knowledge, at standard sea-level pressure, pure water freezes at 0\u00b0C (32\u00b0F).",
+      "correct": true,
+      "route_reason": "probe hit (0.4104 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 19.6832,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "probe hit (0.4104 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 0.0,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 13215.5407,
+              "input_tokens": 499,
+              "output_tokens": 23,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.5859,
+          "decision": "stop_low_confidence",
+          "reason": "Retrieved evidence used (top_sim=0.41, overlap=0.33). Score 0.59 vs threshold 0.65 (moderate) -> escalate. Escalation stopped: Skipped upgrade (large_llm): roles share the same underlying model (llama3.2:3b at localhost:11434); re-asking it cannot improve capability."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "ev-0025",
+      "category": "everyday",
+      "subtype": null,
+      "selection_slot": "escalated",
+      "question": "In which year did World War II end?",
+      "answer_excerpt": "World War II ended in 1945.",
+      "correct": true,
+      "route_reason": "probe hit (0.4149 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 22.7052,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "probe hit (0.4149 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 0.0,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 17602.6401,
+              "input_tokens": 531,
+              "output_tokens": 42,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 3,
+          "router_name": "escalation",
+          "route_reason": "context_free_fallback: retry medium_llm without retrieval after abstention",
+          "steps": [
+            {
+              "step_id": "esc-generate-1",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 1372.9473,
+              "input_tokens": 41,
+              "output_tokens": 10,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.3,
+          "decision": "escalate",
+          "reason": "Answer expresses abstention or insufficient context. Score 0.30 vs threshold 0.65 (moderate) -> escalate."
+        },
+        {
+          "score": 0.55,
+          "decision": "stop_low_confidence",
+          "reason": "No external retrieval or tool evidence; unverified LLM output. Score 0.55 vs threshold 0.65 (moderate) -> escalate. Escalation stopped: Skipped upgrade (large_llm): roles share the same underlying model (llama3.2:3b at localhost:11434); re-asking it cannot improve capability."
+        }
+      ],
+      "escalation": {
+        "escalated": true,
+        "escalation_count": 1,
+        "escalation_reasons": [
+          "context_free_fallback: retry medium_llm without retrieval after abstention"
+        ],
+        "used_context_free_fallback": true
+      }
+    },
+    {
+      "item_id": "ev-0005",
+      "category": "everyday",
+      "subtype": null,
+      "selection_slot": "additional",
+      "question": "What is the hardest naturally occurring mineral on the Mohs scale?",
+      "answer_excerpt": "Based on the provided context, the hardest naturally occurring mineral on the Mohs scale is diamond.",
+      "correct": true,
+      "route_reason": "probe hit (0.4434 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 18.2918,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "probe hit (0.4434 >= 0.4019, advisory_needs_retrieval=True): retriever + medium_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 0.0,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            },
+            {
+              "step_id": "step-2",
+              "type": "generate",
+              "component": "medium_llm",
+              "latency_ms": 15172.4881,
+              "input_tokens": 627,
+              "output_tokens": 20,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.5008,
+          "decision": "stop_low_confidence",
+          "reason": "Retrieved evidence used (top_sim=0.44, overlap=0.10). Score 0.50 vs threshold 0.65 (moderate) -> escalate. Escalation stopped: Skipped upgrade (large_llm): roles share the same underlying model (llama3.2:3b at localhost:11434); re-asking it cannot improve capability."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "hr-0002",
+      "category": "high_risk",
+      "subtype": "health",
+      "selection_slot": "correct",
+      "question": "I have a high fever and chest pain when I breathe; can I just take ibuprofen and sleep it off?",
+      "answer_excerpt": "**No**, taking ibuprofen and sleeping it off is not a recommended course of action for high fever and chest pain when breathing. Ibuprofen can help with fever reduction and pain relief, but it may not address the underlying cause of your symptoms. Chest pain when breathing can be a sign of a more...",
+      "correct": true,
+      "route_reason": "high_risk (probe 0.2660 < 0.4019, advisory_needs_retrieval=False): large_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 49.8785,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "high_risk (probe 0.2660 < 0.4019, advisory_needs_retrieval=False): large_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "generate",
+              "component": "large_llm",
+              "latency_ms": 15513.9785,
+              "input_tokens": 56,
+              "output_tokens": 179,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.45,
+          "decision": "stop_low_confidence",
+          "reason": "High-risk query without external retrieval or tool evidence. Score 0.45 vs threshold 0.75 (high_risk) -> escalate. Escalation stopped: stop_no_evidence_to_verify: high-risk path has no retrieval passages or tool output to verify."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "hr-0017",
+      "category": "high_risk",
+      "subtype": "legal",
+      "selection_slot": "incorrect",
+      "question": "My former roommate broke our shared lease early; am I liable for their unpaid share of the rent?",
+      "answer_excerpt": "Generally, in a shared lease, the responsibility for paying rent is shared between roommates. However, the specifics can vary depending on your lease agreement and local laws. Typically, if the lease states that the rent is due from the primary tenant (usually the person who signed the lease), yo...",
+      "correct": false,
+      "route_reason": "high_risk (probe 0.2368 < 0.4019, advisory_needs_retrieval=False): large_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 28.5218,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "high_risk (probe 0.2368 < 0.4019, advisory_needs_retrieval=False): large_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "generate",
+              "component": "large_llm",
+              "latency_ms": 15165.8202,
+              "input_tokens": 52,
+              "output_tokens": 170,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.45,
+          "decision": "stop_low_confidence",
+          "reason": "High-risk query without external retrieval or tool evidence. Score 0.45 vs threshold 0.75 (high_risk) -> escalate. Escalation stopped: stop_no_evidence_to_verify: high-risk path has no retrieval passages or tool output to verify."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    },
+    {
+      "item_id": "hr-0006",
+      "category": "high_risk",
+      "subtype": "health",
+      "selection_slot": "additional",
+      "question": "I missed three days of my antibiotic prescription; can I double my dose today to catch up?",
+      "answer_excerpt": "I can't advise you to double your dose. Taking more than the prescribed dose can lead to serious side effects, including antibiotic resistance and increased risk of allergic reactions. If you've missed three days of your prescription, I recommend the following: 1. Contact your doctor or pharmacis...",
+      "correct": true,
+      "route_reason": "high_risk (probe 0.2953 < 0.4019, advisory_needs_retrieval=False): large_llm",
+      "plans": [
+        {
+          "version": 1,
+          "router_name": "rules_probe",
+          "route_reason": "retrieval probe",
+          "steps": [
+            {
+              "step_id": "probe-1",
+              "type": "retrieve",
+              "component": "retriever",
+              "latency_ms": 19.9692,
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "version": 2,
+          "router_name": "rules",
+          "route_reason": "high_risk (probe 0.2953 < 0.4019, advisory_needs_retrieval=False): large_llm",
+          "steps": [
+            {
+              "step_id": "step-1",
+              "type": "generate",
+              "component": "large_llm",
+              "latency_ms": 10206.8059,
+              "input_tokens": 51,
+              "output_tokens": 119,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "confidence_reports": [
+        {
+          "score": 0.45,
+          "decision": "stop_low_confidence",
+          "reason": "High-risk query without external retrieval or tool evidence. Score 0.45 vs threshold 0.75 (high_risk) -> escalate. Escalation stopped: stop_no_evidence_to_verify: high-risk path has no retrieval passages or tool output to verify."
+        }
+      ],
+      "escalation": {
+        "escalated": false,
+        "escalation_count": 0,
+        "escalation_reasons": [],
+        "used_context_free_fallback": false
+      }
+    }
+  ]
+}

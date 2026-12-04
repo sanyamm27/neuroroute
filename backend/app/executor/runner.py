@@ -185,10 +185,12 @@ def _resolve_generate_inputs(
     if not tool_results and isinstance(step.params.get("tool_results"), list):
         tool_results.extend(str(t) for t in step.params["tool_results"] if str(t).strip())
 
+    grounding = str(step.params.get("grounding", "strict"))
     default_system, prompt = build_grounded_prompt(
         query.text,
         passages=passages,
         tool_results=tool_results or None,
+        grounding=grounding,
     )
     system_prompt = str(step.params.get("system", default_system))
     return prompt, system_prompt

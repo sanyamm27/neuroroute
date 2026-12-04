@@ -59,43 +59,64 @@ def test_calculation_plan_tool_then_small_no_probe() -> None:
     assert plan.steps[1].depends_on == [plan.steps[0].step_id]
 
 
-def test_high_risk_plan_routes_to_large_with_optional_retrieval() -> None:
-    """High-risk queries route to large_llm, adding retrieve only if needs_retrieval."""
+def test_high_risk_plan_routes_to_large_with_probe_gated_retrieval() -> None:
+    """High-risk queries probe too and add retrieval only when probe_score >= threshold."""
     q_plain = Query(text="Is it safe to take ibuprofen with alcohol?")
     f_plain = estimate(q_plain.text)
     assert f_plain.predicted_tier == "high_risk"
     assert f_plain.needs_retrieval is False
-    assert needs_probe(f_plain) is False
+    assert needs_probe(f_plain) is True
 
-    plan_plain = build_adaptive_plan(q_plain, f_plain)
+    plan_plain = build_adaptive_plan(q_plain, f_plain, probe_score=PROBE_SCORE_THRESHOLD - 0.1)
     assert [(s.type, s.component) for s in plan_plain.steps] == [
         ("generate", "large_llm")
     ]
+    assert "advisory_needs_retrieval=False" in (plan_plain.route_reason or "")
 
     q_doc = Query(text="According to the document, can I take aspirin after surgery?")
     f_doc = estimate(q_doc.text)
     assert f_doc.predicted_tier == "high_risk"
     assert f_doc.needs_retrieval is True
+    assert needs_probe(f_doc) is True
 
-    plan_doc = build_adaptive_plan(q_doc, f_doc)
-    assert [(s.type, s.component) for s in plan_doc.steps] == [
+    # Even when needs_retrieval is True, low probe score skips retrieval on high_risk.
+    plan_hr_low = build_adaptive_plan(q_doc, f_doc, probe_score=PROBE_SCORE_THRESHOLD - 0.05)
+    assert [(s.type, s.component) for s in plan_hr_low.steps] == [
+        ("generate", "large_llm")
+    ]
+    assert "advisory_needs_retrieval=True" in (plan_hr_low.route_reason or "")
+
+    # High probe score attaches retriever + large_llm with soft grounding.
+    plan_hr_high = build_adaptive_plan(q_doc, f_doc, probe_score=PROBE_SCORE_THRESHOLD + 0.05)
+    assert [(s.type, s.component) for s in plan_hr_high.steps] == [
         ("retrieve", "retriever"),
         ("generate", "large_llm"),
     ]
+    assert plan_hr_high.steps[1].params.get("grounding") == "soft"
 
 
-def test_needs_retrieval_plan_routes_to_retriever_and_medium_no_probe() -> None:
-    """SQuAD-style factoid flagged needs_retrieval skips probe and uses 1 plan."""
+def test_needs_retrieval_flag_probes_and_only_retrieves_on_probe_hit() -> None:
+    """Fix 2: heuristic needs_retrieval queries run probe and retrieve only if probe passes."""
     query = Query(text="Which NFL team represented the AFC at Super Bowl 50?")
     features = estimate(query.text)
     assert features.needs_retrieval is True
-    assert needs_probe(features) is False
+    assert needs_probe(features) is True
 
-    plan = build_adaptive_plan(query, features)
-    assert [(s.type, s.component) for s in plan.steps] == [
+    # Low probe score -> no retrieval despite heuristic needs_retrieval=True (recorded as advisory).
+    low_plan = build_adaptive_plan(query, features, probe_score=PROBE_SCORE_THRESHOLD - 0.1)
+    assert [(s.type, s.component) for s in low_plan.steps] == [
+        ("generate", "small_llm")
+    ]
+    assert "advisory_needs_retrieval=True" in (low_plan.route_reason or "")
+
+    # High probe score -> retriever + medium_llm (soft grounding).
+    high_plan = build_adaptive_plan(query, features, probe_score=PROBE_SCORE_THRESHOLD + 0.1)
+    assert [(s.type, s.component) for s in high_plan.steps] == [
         ("retrieve", "retriever"),
         ("generate", "medium_llm"),
     ]
+    assert high_plan.steps[1].params.get("grounding") == "soft"
+    assert "advisory_needs_retrieval=True" in (high_plan.route_reason or "")
 
 
 def test_low_probe_score_runs_two_plans_and_falls_back_to_small(tmp_path: Path) -> None:
@@ -316,3 +337,140 @@ def test_post_query_neuroroute_rules_and_get_pipelines(
         assert data["plan_versions"] == 2
         assert data["routing_overhead_ms"] >= 0.0
         assert data["probe_score"] == pytest.approx(0.2)
+
+
+def test_task_18b_fix1_soft_grounding_for_neuroroute_and_strict_for_fixed_rag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fix 1: neuroroute_rules uses soft grounding after retrieval (incl. escalation); fixed_rag stays strict."""
+    from app.executor.prompts import RAG_SOFT_PROMPT, RAG_SOFT_SYSTEM, RAG_SYSTEM
+    from app.llm.base import LLMResponse
+
+    db_path = tmp_path / "grounding.db"
+    init_db(db_path)
+    cfg = load_settings()
+    cfg.db_path = db_path
+    cfg.llm_mock = True
+    cfg.escalation_enabled = True
+    cfg.max_escalations = 1
+
+    recorded: list[tuple[str, str | None, str]] = []
+
+    class RecordingClient:
+        def __init__(self, role: str) -> None:
+            self.role = role
+            self.model = f"rec-{role}"
+
+        def generate(
+            self,
+            prompt: str,
+            system: str | None = None,
+            max_tokens: int = 512,
+            temperature: float = 0.0,
+        ) -> LLMResponse:
+            _ = (max_tokens, temperature)
+            recorded.append((self.role, system, prompt))
+            if self.role == "verifier":
+                return LLMResponse(
+                    text='{"verdict":"supported","supported":true,"confidence":0.9,"reason":"ok"}',
+                    role=self.role,
+                    model=self.model,
+                    input_tokens=10,
+                    output_tokens=10,
+                    usage_estimated=True,
+                    latency_ms=1.0,
+                    cost=0.0,
+                )
+            # Trigger low-confidence escalation on medium_llm so escalation retrieve+generate runs too.
+            txt = "short" if self.role == "medium" else "Detailed grounded answer with test passage body."
+            return LLMResponse(
+                text=txt,
+                role=self.role,
+                model=self.model,
+                input_tokens=10,
+                output_tokens=10,
+                usage_estimated=True,
+                latency_ms=1.0,
+                cost=0.0,
+            )
+
+    monkeypatch.setattr("app.executor.runner.get_client", lambda role, cfg=None: RecordingClient(role))
+    # Force low retrieval score (< 0.65 threshold) on a probe-hit query to exercise both initial and escalated RAG.
+    fake_ret, _ = _make_fake_retriever(score=PROBE_SCORE_THRESHOLD + 0.05)
+
+    # 1) fixed_rag must remain strict.
+    handle_query("What is the capital of France?", pipeline_name="fixed_rag", cfg=cfg, retriever=fake_ret)
+    assert recorded[-1][0] == "medium"
+    assert recorded[-1][1] == RAG_SYSTEM
+
+    recorded.clear()
+
+    # 2) neuroroute_rules must use soft grounding on initial + escalation retrieve+generate plans.
+    trace = handle_query(
+        "What does this topic describe?",
+        pipeline_name="neuroroute_rules",
+        cfg=cfg,
+        retriever=fake_ret,
+    )
+    gen_calls = [c for c in recorded if c[0] in {"medium", "large"}]
+    assert len(gen_calls) == 2
+    for _, sys_prompt, user_prompt in gen_calls:
+        assert sys_prompt == RAG_SOFT_SYSTEM
+        assert RAG_SOFT_PROMPT.split("{context}", 1)[0] in user_prompt
+    for plan in trace.plans:
+        has_ret = any(s.type == "retrieve" for s in plan.steps)
+        if has_ret:
+            for s in plan.steps:
+                if s.type == "generate":
+                    assert s.params.get("grounding") == "soft"
+
+
+def test_task_18b_fix2_end_to_end_probe_decides_retrieval_including_high_risk_and_tool(
+    tmp_path: Path,
+) -> None:
+    """Fix 2 e2e: heuristic-flagged low probe avoids RAG, unflagged high probe retrieves, tool skips probe, high_risk follows probe."""
+    db_path = tmp_path / "fix2_e2e.db"
+    init_db(db_path)
+    cfg = load_settings()
+    cfg.db_path = db_path
+    cfg.llm_mock = True
+    cfg.max_escalations = 0
+
+    low_ret, low_calls = _make_fake_retriever(score=PROBE_SCORE_THRESHOLD - 0.1, latency_ms=13.5)
+    high_ret, high_calls = _make_fake_retriever(score=PROBE_SCORE_THRESHOLD + 0.1, latency_ms=15.0)
+
+    # 1) Heuristic-flagged everyday query with low probe score does NOT add a RAG retrieve step.
+    tr_ev = handle_query("What is the capital city of France?", pipeline_name="neuroroute_rules", cfg=cfg, retriever=low_ret)
+    assert tr_ev.features is not None and tr_ev.features.needs_retrieval is True
+    assert low_calls["count"] == 1
+    assert [s.type for s in tr_ev.plans[1].steps] == ["generate"]
+    assert tr_ev.total_latency_ms >= 13.5
+
+    # 2) Unflagged query with high probe score retrieves and reuses probe once.
+    tr_unflagged = handle_query("Tell me about cydippid tentacles.", pipeline_name="neuroroute_rules", cfg=cfg, retriever=high_ret)
+    assert tr_unflagged.features is not None and tr_unflagged.features.needs_retrieval is False
+    assert high_calls["count"] == 1
+    assert [s.type for s in tr_unflagged.plans[1].steps] == ["retrieve", "generate"]
+
+    # 3) Tool query unchanged (never probes).
+    before = low_calls["count"]
+    tr_tool = handle_query("What is 85 + 178?", pipeline_name="neuroroute_rules", cfg=cfg, retriever=low_ret)
+    assert low_calls["count"] == before
+    assert [s.type for s in tr_tool.plans[0].steps] == ["tool", "generate"]
+
+    # 4) high_risk retrieves ONLY when probe passes.
+    tr_hr_low = handle_query(
+        "My employer asked me to sign an NDA; how much time do I have?",
+        pipeline_name="neuroroute_rules",
+        cfg=cfg,
+        retriever=low_ret,
+    )
+    assert [s.type for s in tr_hr_low.plans[1].steps] == ["generate"]
+
+    tr_hr_high = handle_query(
+        "My employer asked me to sign an NDA; how much time do I have?",
+        pipeline_name="neuroroute_rules",
+        cfg=cfg,
+        retriever=high_ret,
+    )
+    assert [s.type for s in tr_hr_high.plans[1].steps] == ["retrieve", "generate"]

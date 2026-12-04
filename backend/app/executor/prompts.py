@@ -10,6 +10,12 @@ RAG_SYSTEM = (
     "Be concise."
 )
 
+RAG_SOFT_SYSTEM = (
+    "Use the context if it is relevant to the question. "
+    "If it is not relevant or does not contain the answer, ignore it and answer from your own knowledge. "
+    "Be concise."
+)
+
 TOOL_SYSTEM = (
     "A calculator tool computed an exact result. "
     "Use it to answer the question, and state the final answer clearly. "
@@ -20,10 +26,18 @@ RAG_WITH_TOOL_SYSTEM = (
     f"{RAG_SYSTEM} Exact tool results are provided and take priority over other text."
 )
 
+RAG_SOFT_WITH_TOOL_SYSTEM = (
+    f"{RAG_SOFT_SYSTEM} Exact tool results are provided and take priority over other text."
+)
+
 RAG_PROMPT = "Context:\n{context}\n\nQuestion: {question}"
+RAG_SOFT_PROMPT = "Reference context (use if relevant):\n{context}\n\nQuestion: {question}"
 TOOL_PROMPT = "Tool result:\n{tool_results}\n\nQuestion: {question}"
 RAG_WITH_TOOL_PROMPT = (
     "Context:\n{context}\n\nTool result:\n{tool_results}\n\nQuestion: {question}"
+)
+RAG_SOFT_WITH_TOOL_PROMPT = (
+    "Reference context (use if relevant):\n{context}\n\nTool result:\n{tool_results}\n\nQuestion: {question}"
 )
 
 
@@ -40,24 +54,33 @@ def build_grounded_prompt(
     question: str,
     passages: Optional[list[dict[str, Any]]] = None,
     tool_results: Optional[list[str]] = None,
+    grounding: str = "strict",
 ) -> tuple[str, str]:
     """Build (system_prompt, user_prompt) for retrieved context, tool outputs, or both."""
+    if grounding not in {"strict", "soft"}:
+        raise ValueError(f"Unsupported grounding mode {grounding!r}; expected 'strict' or 'soft'.")
+
     has_passages = passages is not None
     has_tools = bool(tool_results)
+    is_soft = grounding == "soft"
 
     if has_passages and has_tools:
         context = format_rag_context(passages or [])
         tools_block = "\n".join(tool_results or [])
+        sys_prompt = RAG_SOFT_WITH_TOOL_SYSTEM if is_soft else RAG_WITH_TOOL_SYSTEM
+        usr_tmpl = RAG_SOFT_WITH_TOOL_PROMPT if is_soft else RAG_WITH_TOOL_PROMPT
         return (
-            RAG_WITH_TOOL_SYSTEM,
-            RAG_WITH_TOOL_PROMPT.format(
+            sys_prompt,
+            usr_tmpl.format(
                 context=context, tool_results=tools_block, question=question
             ),
         )
 
     if has_passages:
         context = format_rag_context(passages or [])
-        return RAG_SYSTEM, RAG_PROMPT.format(context=context, question=question)
+        sys_prompt = RAG_SOFT_SYSTEM if is_soft else RAG_SYSTEM
+        usr_tmpl = RAG_SOFT_PROMPT if is_soft else RAG_PROMPT
+        return sys_prompt, usr_tmpl.format(context=context, question=question)
 
     if has_tools:
         tools_block = "\n".join(tool_results or [])

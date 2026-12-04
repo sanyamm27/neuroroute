@@ -426,7 +426,9 @@ def test_dg0007_abstention_regression_signals_low_confidence_and_escalation() ->
 
     decision = decide_escalation(query, plan, results, report, features=features)
     assert decision.should_escalate is True
-    assert decision.action == "upgrade_model"
+    assert decision.action == "context_free_fallback"
+    assert decision.target_component == "medium_llm"
+    assert decision.include_retrieval is False
 
 
 def _synthetic_features(tier: str) -> Features:

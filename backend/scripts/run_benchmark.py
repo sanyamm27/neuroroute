@@ -218,6 +218,7 @@ def run_benchmark(
             "max_items": max_items,
             "db_path": str(active_cfg.db_path),
             "retrieval_top_k": active_cfg.retrieval_top_k,
+            "llm_timeout_s": active_cfg.llm_timeout_s,
             "llm_max_retries": active_cfg.llm_max_retries,
             "llm_initial_backoff_s": active_cfg.llm_initial_backoff_s,
             "llm_max_backoff_s": active_cfg.llm_max_backoff_s,

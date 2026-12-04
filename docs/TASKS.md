@@ -20,3 +20,9 @@
 | Task 16A | Capability-aware escalation (skip same-model pseudo-upgrades) | Solo Dev / Antigravity | done |
 | Task 16A.13 | Full read-only failure analysis of 85-item `tuning_v2` benchmark | Solo Dev / Antigravity | done |
 | Task 18A | Fix confirmed grader false negatives, add `regrade_run.py`, re-grade `tuning_v2` identically, and freeze grader | Solo Dev / Antigravity | done |
+| Task 18B | Implement evidence-based pipeline Fixes 1–5 and prepare `run_tuning_v3.bat` | Solo Dev / Antigravity | done |
+| Task 17 | Build read-only benchmark analysis script (`analyze_results.py`), analyze `tuning_v3`, and add offline tests | Solo Dev / Antigravity | done |
+| Task 19 | Export static benchmark JSON (`export_dashboard_data.py`, `frontend/public/data/`) for frontend dashboard | Solo Dev / Antigravity | done |
+| Task 20 | Build frontend foundation (navigation, backend status, HonestyBanner) and Playground page (Live + Recorded Mode) | Solo Dev / Antigravity | done |
+| Task 21 | Build Compare page (sequential 4-pipeline comparison) and Benchmark Dashboard page (Recharts + static run JSON) | Solo Dev / Antigravity | done |
+| Task 22 | Build Traces page, About page, responsive polish (light/dark theme, error boundary, skeletons, bundle split), and `frontend/README.md` | Solo Dev / Antigravity | done |
