@@ -1,0 +1,37 @@
+%%{init: {'theme': 'dark', 'themeVariables': {'background': '#0d1117', 'primaryColor': '#161b22', 'primaryBorderColor': '#38bdf8', 'primaryTextColor': '#f3f4f6', 'lineColor': '#94a3b8', 'secondaryColor': '#161b22', 'tertiaryColor': '#161b22'}}}%%
+flowchart LR
+    GW["<b>1. Query Gateway</b><br/>Receives query<br/>Assigns query ID<br/>Starts tracing"]
+    EST["<b>2. Complexity Estimator</b><br/>Scores difficulty &amp; risk<br/>Detects retrieval &amp; tool needs"]
+    RTR["<b>3. Plan Generator / Router</b><br/>Selects pathway &amp; DAG plan<br/>Applies compute budgets"]
+    EX["<b>4. Executor</b><br/>Executes plan steps<br/>Logs latency &amp; tokens"]
+    CONF["<b>5. Confidence Checker</b><br/>Evaluates answer &amp; evidence<br/>Checks step health"]
+
+    RET_OK(["<b>Return Answer</b><br/>Sufficient confidence"])
+    ESC["<b>6. Escalation Controller</b><br/>Handles low confidence<br/>Extends plan within budget"]
+    RET_LOW(["<b>Return Best Answer</b><br/>Low-confidence flag"])
+
+    subgraph SUP["Supporting Components (In-Process)"]
+        direction LR
+        LLM["<b>LLM Client</b><br/>Local Ollama (Llama 3.2 3B)"]
+        RETR["<b>Retrieval</b><br/>Document Search"]
+        TOOL["<b>Tools</b><br/>Safe Calculator"]
+    end
+
+    TEL[("<b>7. Telemetry &amp; Trace Store</b><br/>SQLite • Steps, Latency, Tokens &amp; Outcomes")]
+
+    GW --> EST --> RTR --> EX --> CONF
+    CONF -->|Sufficient confidence| RET_OK
+    CONF -->|Low confidence| ESC
+    ESC -->|Within budget| EX
+    ESC -->|Budget exhausted| RET_LOW
+
+    LLM <--> EX
+    RETR <--> EX
+    TOOL <--> EX
+
+    GW -.-> TEL
+    EST -.-> TEL
+    RTR -.-> TEL
+    EX -.-> TEL
+    CONF -.-> TEL
+    ESC -.-> TEL
